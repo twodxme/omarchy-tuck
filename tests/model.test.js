@@ -108,4 +108,11 @@ assert.strictEqual(m.tooltip(strings, 0, false, d, "10"), "tooltip.empty\ntoolti
 assert.strictEqual(m.tooltip(strings, 3, false, m.resolve({ openOn: "hover" }), "10"), "tooltip.show(3):3\ntooltip.hoverMode\ntooltip.settings")
 assert.strictEqual(m.tooltip(strings, 3, true, m.resolve({ autoHide: false }), "10"), "tooltip.hide\ntooltip.autoHideOff\ntooltip.settings")
 
+// emptyDropRoom: one widget's worth only while dragging over an empty section
+assert.strictEqual(m.emptyDropRoom(0, true, 26), 26)
+assert.strictEqual(m.emptyDropRoom(0, false, 26), 0)
+assert.strictEqual(m.emptyDropRoom(2, true, 26), 0)
+assert.strictEqual(m.emptyDropRoom(0, true, undefined), 0)
+assert.strictEqual(m.emptyDropRoom(0, true, -3), 0)
+
 console.log("model tests: ok")

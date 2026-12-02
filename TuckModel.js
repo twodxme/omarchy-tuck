@@ -89,6 +89,16 @@ function shownSpan(clipStart, clipLength, start, length) {
   return { start: from, length: to - from }
 }
 
+// The room an empty section takes along and across the bar while a widget is
+// dragged: one widget's worth, so there is a visible place to drop the first
+// one. With nothing tucked the section is otherwise zero-sized, which leaves
+// the bar a one-pixel line to outline and aim at.
+function emptyDropRoom(count, dragging, barSize) {
+  var size = Number(barSize)
+  if (!dragging || count > 0 || !isFinite(size) || size <= 0) return 0
+  return size
+}
+
 // A copy of the widget's inline settings with one key changed, keeping the
 // rest: updateEntryInline replaces the whole entry.
 function withSetting(settings, id, key, value) {
@@ -167,6 +177,6 @@ if (typeof module !== "undefined") {
     ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
     resolve: resolve, opensTowardEnd: opensTowardEnd, glyph: glyph, chevronGlyph: chevronGlyph,
     shownSpan: shownSpan, withSetting: withSetting, entryId: entryId, prettyName: prettyName,
-    tuckedIds: tuckedIds, untuckCommand: untuckCommand, hasStockTray: hasStockTray, tooltip: tooltip, flag: flag, wholeNumber: wholeNumber
+    tuckedIds: tuckedIds, emptyDropRoom: emptyDropRoom, untuckCommand: untuckCommand, hasStockTray: hasStockTray, tooltip: tooltip, flag: flag, wholeNumber: wholeNumber
   }
 }
