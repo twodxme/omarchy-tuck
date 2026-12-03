@@ -178,8 +178,11 @@ BarWidget {
         id: sectionArea
         x: root.vertical ? (root.barSize - width) / 2 : content.sectionAt
         y: root.vertical ? content.sectionAt : (root.barSize - height) / 2
-        implicitWidth: childrenRect.width
-        implicitHeight: childrenRect.height
+        // Empty, it takes no room, except while a widget is dragged: then it
+        // holds one widget's worth, so the first one has somewhere to land.
+        readonly property real emptyRoom: Model.emptyDropRoom(root.sectionCount, root.barDragging, root.barSize)
+        implicitWidth: Math.max(childrenRect.width, emptyRoom)
+        implicitHeight: Math.max(childrenRect.height, emptyRoom)
         width: implicitWidth
         height: implicitHeight
 
