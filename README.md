@@ -1,6 +1,6 @@
 # Tuck
 
-Tuck the bar widgets you rarely need behind a divider on the [Omarchy](https://omarchy.org) bar. Click the arrow, press a hotkey, or let it fold itself away again after a few seconds.
+Tuck the bar widgets you rarely need behind a divider on the [Omarchy](https://omarchy.org) bar. Click the arrow, press a hotkey, or let it fold itself away again after a few seconds. There is a [Tuck for macOS](https://github.com/twodxme/macos-tuck) too; both are at [twodxme.com/tuck](https://twodxme.com/tuck/).
 
 Tucked away:
 
