@@ -42,7 +42,6 @@ assert.strictEqual(m.glyph("caret", true, false), "")
 assert.strictEqual(m.glyph("arrow", true, true), "")
 assert.strictEqual(m.glyph("dots", true, true), "")
 assert.strictEqual(m.glyph("bogus", false, false), "")
-assert.strictEqual(m.chevronGlyph(true, false), "")
 
 // shownSpan
 assert.deepStrictEqual(m.shownSpan(0, 0, 0, 100), { start: 0, length: 0 })
@@ -54,6 +53,19 @@ assert.strictEqual(m.shownSpan(0, 10, 50, 10), null)
 const s = { id: "tim.tuck", autoHideSeconds: 5, autoHide: true }
 assert.deepStrictEqual(m.withSetting(s, "tim.tuck", "autoHide", false), { id: "tim.tuck", autoHideSeconds: 5, autoHide: false })
 assert.strictEqual(s.autoHide, true)
+// Switching auto-hide on drops the old "0 seconds = never", which would keep it off
+for (const zero of [0, "0"]) {
+  const next = m.withSetting({ id: "tim.tuck", autoHideSeconds: zero, openOn: "click" }, "tim.tuck", "autoHide", true)
+  assert.deepStrictEqual(next, { id: "tim.tuck", openOn: "click", autoHide: true })
+  assert.strictEqual(m.resolve(next).autoHide, true)
+}
+assert.strictEqual(m.withSetting({ autoHideSeconds: 0 }, "tim.tuck", "animate", false).autoHideSeconds, 0)
+
+// toggleMethod: one answer for every bar, so they can't swap states
+assert.strictEqual(m.toggleMethod([{ expanded: false }, { expanded: false }]), "expand")
+assert.strictEqual(m.toggleMethod([{ expanded: true }, { expanded: false }]), "collapse")
+assert.strictEqual(m.toggleMethod([null, { expanded: true }]), "collapse")
+assert.strictEqual(m.toggleMethod([]), "expand")
 
 // names
 assert.strictEqual(m.prettyName("omarchy.keyboard-layout"), "Keyboard layout")

@@ -1,8 +1,8 @@
 import QtQuick
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import Quickshell.Io
 import "TuckModel.js" as Model
 
 // Tuck's settings popup. Tuck.qml loads this file only while the popup is
@@ -21,13 +21,14 @@ PopupCard {
   // Open one frame after creation so the card fades in instead of popping.
   property bool ready: false
   Component.onCompleted: Qt.callLater(function() { settingsPopup.ready = true })
-  // Faded out after closing: hand the memory back.
+  // Faded out after closing: hand the memory back, once any untucking is done,
+  // since unloading would cut it short.
   // Deferred: unloading inside our own handler would destroy us mid-signal.
-  onVisibleChanged: if (ready && !visible && !tuck.settingsOpen) Qt.callLater(tuck.unloadSettings)
+  function unloadIfDone() {
+    if (ready && !visible && !tuck.settingsOpen && !untucker.running) Qt.callLater(tuck.unloadSettings)
+  }
+  onVisibleChanged: unloadIfDone()
 
-  // PopupCard closes on an outside click through owner.close(). The owner is
-  // this object rather than the widget: a close() on the widget would make
-  // the bar treat Tuck as a panel for shell summon/toggle routing.
   // Untuck through Omarchy's own CLI; the bar reloads the layout itself.
   function untuck(ids) {
     var command = Model.untuckCommand(ids, tuck.moduleName, tuck.towardEnd)
@@ -39,8 +40,12 @@ PopupCard {
   readonly property Process untucker: Process {
     stderr: StdioCollector { id: untuckErrors }
     onExited: function(code) { if (code !== 0) console.warn("tim.tuck: untuck failed:", untuckErrors.text) }
+    onRunningChanged: if (!running) settingsPopup.unloadIfDone()
   }
 
+  // PopupCard closes on an outside click through owner.close(). The owner is
+  // this object rather than the widget: a close() on the widget would make
+  // the bar treat Tuck as a panel for shell summon/toggle routing.
   readonly property QtObject settingsOwner: QtObject {
     function close() { settingsPopup.tuck.settingsOpen = false }
   }
@@ -193,6 +198,7 @@ PopupCard {
       Toggle {
         width: parent.width
         label: tuck.strings.t("settings.showTooltip")
+        description: tuck.strings.t("settings.showTooltip.desc")
         checked: tuck.cfg.showTooltip
         onClicked: tuck.setSetting("showTooltip", !tuck.cfg.showTooltip)
       }
@@ -223,6 +229,8 @@ PopupCard {
           Button {
             text: tuck.strings.t("settings.untuck")
             tooltipText: modelData
+            enabled: !settingsPopup.untucker.running
+            opacity: enabled ? 1 : 0.5
             onClicked: settingsPopup.untuck([modelData])
           }
         }
@@ -232,6 +240,8 @@ PopupCard {
         visible: tuck.tuckedIds.length > 1
         text: tuck.strings.t("settings.untuckAll")
         bordered: true
+        enabled: !settingsPopup.untucker.running
+        opacity: enabled ? 1 : 0.5
         onClicked: settingsPopup.untuck(tuck.tuckedIds.slice())
       }
 

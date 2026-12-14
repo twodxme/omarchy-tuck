@@ -11,5 +11,6 @@ jobs:
         with:
           node-version: 22
       - run: node tests/model.test.js
+      - run: node tests/consistency.test.js
       - name: Check JSON files parse
         run: for f in manifest.json i18n/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1; done

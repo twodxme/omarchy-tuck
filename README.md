@@ -32,6 +32,18 @@ Tuck lands on the bar as `tim.tuck`. Move it where you want the divider, for exa
 omarchy bar move tim.tuck --section right --index 0
 ```
 
+Then switch off Omarchy's own tray, which is on the bar by default and opens the same section:
+
+```bash
+omarchy plugin disable omarchy.tray
+```
+
+Tuck holds bar widgets, not app tray icons (Tailscale, Discord and the like), so those have nowhere to show without Omarchy's tray. To bring it back:
+
+```bash
+omarchy plugin enable omarchy.tray --section right --index 0
+```
+
 ## Update
 
 ```bash
@@ -54,7 +66,7 @@ The restart matters: the shell keeps running a plugin's previous code until it r
 
 3. If you bound a hotkey (see [Hotkey](#hotkey)), delete that line from `~/.config/hypr/bindings.lua`.
 
-Prefer Omarchy's stock tray instead? Skip step 1 and add `omarchy.tray` to the bar: it shows the same `tray` section.
+Prefer Omarchy's stock tray instead? Skip step 1 and switch it back on with `omarchy plugin enable omarchy.tray --section right --index 0`: it shows the same `tray` section.
 
 ## Use
 
@@ -90,14 +102,14 @@ Right-click the arrow, or set them from a script. Every setting is optional; a v
 
 | Setting | Values | Default | What it does |
 |---|---|---|---|
-| `openOn` | `click`, `hover` | `click` | Click the arrow, or open while the pointer is over it and close shortly after it leaves. |
+| `openOn` | `click`, `hover` | `click` | Click the arrow, or open while the pointer is over it and close shortly after it leaves. Opened with the hotkey, it stays until the pointer has come and gone. |
 | `autoHide` | `true`, `false` | `true` | Click mode: close again on its own. |
 | `autoHideSeconds` | 1–300 | `10` | How long it stays open. The countdown waits while the pointer is over it, while you drag, and while a tucked widget's panel is open. |
 | `startOpen` | `true`, `false` | `false` | Show tucked widgets when the shell starts. |
 | `syncMonitors` | `true`, `false` | `true` | A click opens every monitor's bar together. The IPC toggle always does. |
 | `iconStyle` | `chevron`, `arrow`, `caret`, `double`, `dots` | `chevron` | The divider's glyph. |
 | `openToward` | `auto`, `start`, `end` | `auto` | Which side the widgets open on. `auto` opens away from the section's fixed edge; `start` is left (up on a vertical bar), `end` is right (down). |
-| `showCount` | `true`, `false` | `false` | Number of tucked widgets beside the arrow while closed. |
+| `showCount` | `true`, `false` | `false` | Number of tucked widgets beside the arrow while closed (horizontal bars). |
 | `hideWhenEmpty` | `true`, `false` | `false` | No arrow while nothing is tucked; it reappears while you drag a widget. |
 | `showTooltip` | `true`, `false` | `true` | Hover tooltip on the arrow. |
 | `animate` | `true`, `false` | `true` | Slide open and closed. Omarchy's own animation switch also turns it off. |
@@ -125,6 +137,7 @@ omarchy bar set tim.tuck iconStyle caret
 
 ```bash
 node tests/model.test.js
+node tests/consistency.test.js   # manifest, strings and this README agree
 omarchy plugin validate .
 ```
 
@@ -132,6 +145,7 @@ Changes to `shell.json` settings apply live. Changes to `Tuck.qml`, `TuckSetting
 
 ## Changes
 
+- **1.1.2:** In hover mode, opening with the hotkey or **Start open** no longer shuts again right away, and a click closes it for good instead of it reopening under the pointer. With several monitors, a click or the hotkey always brings every bar to the same state. **Tuck away automatically** can be switched back on after `autoHideSeconds 0`. Closing settings no longer risks cutting an **Untuck all** short, and switching on **Hide when empty** no longer pulls the arrow out from under the open settings. An empty section makes room to drop the first widget into.
 - **1.1.1:** **Untuck works** (in 1.1.0 it silently did nothing: Omarchy lets only bar plugins rewrite the layout, so it now goes through `omarchy bar move`). `openSettings` opens on the focused monitor. A warning when Omarchy's stock tray is also on the bar. The settings popup is built only while it's open instead of living in every monitor's bar. Tests run on GitHub.
 - **1.1.0:** settings popup (right-click), hover mode, auto-hide timing, arrow styles, open direction, count badge, hide when empty, per-monitor clicks, start open, untuck from settings, `openSettings`/`closeSettings` IPC.
 - **1.0.0:** first release.

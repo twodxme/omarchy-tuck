@@ -35,6 +35,19 @@ BarWidget {
 
   property bool expanded: false
   property bool pointerInside: false
+  // Hover mode. Opened by the hotkey or "start open", it waits for the pointer
+  // to come and go before closing; closed under the pointer, it waits for the
+  // pointer to leave before opening again.
+  property bool pointerVisited: false
+  property bool dismissed: false
+  onExpandedChanged: {
+    pointerVisited = expanded && pointerInside
+    dismissed = !expanded && pointerInside
+  }
+  onPointerInsideChanged: {
+    if (pointerInside) pointerVisited = expanded
+    else dismissed = false
+  }
   property bool settingsOpen: false
   // The popup exists only from opening until its fade-out finishes.
   onSettingsOpenChanged: {
@@ -82,7 +95,6 @@ BarWidget {
 
   // ------------------------------------------------------------------ actions
 
-  function toggleExpanded() { expanded = !expanded }
   function expand() { expanded = true }
   function collapse() { expanded = false }
   function showSettings() { settingsOpen = true }
@@ -95,11 +107,10 @@ BarWidget {
   function hideSettings() { settingsOpen = false }
 
   function clickToggle() {
-    if (cfg.syncMonitors) broadcast("toggleExpanded")
-    else toggleExpanded()
+    var method = Model.toggleMethod([root])
+    if (cfg.syncMonitors) broadcast(method)
+    else root[method]()
   }
-
-
 
   // Click mode: close again after a while, but never under the pointer or
   // while something is holding the section open.
@@ -114,20 +125,20 @@ BarWidget {
   // doesn't flap it open and shut.
   Timer {
     interval: 150
-    running: root.cfg.openOn === "hover" && root.pointerInside && !root.expanded
+    running: root.cfg.openOn === "hover" && root.pointerInside && !root.expanded && !root.dismissed
     onTriggered: root.expanded = true
   }
   Timer {
     interval: 450
-    running: root.cfg.openOn === "hover" && root.expanded && !root.pointerInside
-      && !root.holdOpen && !root.settingsOpen
+    running: root.cfg.openOn === "hover" && root.expanded && root.pointerVisited
+      && !root.pointerInside && !root.holdOpen && !root.settingsOpen
     onTriggered: root.expanded = false
   }
 
   ShellIpc {
     target: "tim.tuck"
     // One handler answers for every monitor's bar; relay to all of them.
-    function toggle(): void { root.broadcast("toggleExpanded") }
+    function toggle(): void { root.broadcast(Model.toggleMethod(root.bar ? root.bar.moduleWidgets(root.moduleName) : [root])) }
     function expand(): void { root.broadcast("expand") }
     function collapse(): void { root.broadcast("collapse") }
     function openSettings(): void { root.broadcast("showSettingsIfFocused") }
@@ -138,7 +149,8 @@ BarWidget {
     onHoveredChanged: root.pointerInside = hovered
   }
 
-  visible: !(cfg.hideWhenEmpty && sectionCount === 0 && !barDragging && !open)
+  // The settings popup hangs off the arrow, so the arrow stays while it's open.
+  visible: !(cfg.hideWhenEmpty && sectionCount === 0 && !open && !settingsOpen)
   clip: false
   implicitWidth: vertical ? barSize : content.implicitWidth
   implicitHeight: vertical ? content.implicitHeight : barSize
