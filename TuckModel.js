@@ -71,11 +71,6 @@ function glyph(style, towardEnd, open) {
   return pointsEnd ? pair[1] : pair[0]
 }
 
-// Back-compat with 1.0.0's helper name.
-function chevronGlyph(fixedAtStart, open) {
-  return glyph("chevron", fixedAtStart, open)
-}
-
 // The stretch of the section, `start` and `length` along the bar, that the
 // clip (`clipStart`, `clipLength`) shows: { start, length }, or null while
 // none of it shows. Same rule as the stock tray's shownSpan.
@@ -100,14 +95,24 @@ function emptyDropRoom(count, dragging, barSize) {
 }
 
 // A copy of the widget's inline settings with one key changed, keeping the
-// rest: updateEntryInline replaces the whole entry.
+// rest: updateEntryInline replaces the whole entry. Switching auto-hide on
+// also drops an old `autoHideSeconds: 0`, which would keep it off (see resolve).
 function withSetting(settings, id, key, value) {
   var next = { id: id }
   if (settings && typeof settings === "object") {
     for (var k in settings) if (k !== "id") next[k] = settings[k]
   }
   next[key] = value
+  if (key === "autoHide" && value === true && Number(next.autoHideSeconds) === 0) delete next.autoHideSeconds
   return next
+}
+
+// What a toggle does to every bar at once: close them if any is open, else
+// open them. Toggling each by itself would swap bars that had drifted apart,
+// as when one auto-hides while the pointer holds another open.
+function toggleMethod(widgets) {
+  for (var i = 0; i < widgets.length; i++) if (widgets[i] && widgets[i].expanded) return "collapse"
+  return "expand"
 }
 
 function entryId(entry) {
@@ -135,14 +140,8 @@ function tuckedIds(layout) {
   return ids
 }
 
-// Moves the entries for `ids` out of the tray section and onto the bar just
-// past the divider, keeping each entry's own settings. Mutates and returns
-// `layout`. Without the divider on the bar, they go to the end of `right`.
-// The command that untucks `ids`: Omarchy lets only bar plugins rewrite the
-// layout, so widgets move through `omarchy bar move`. They land on the
-// visible side of the divider (before it when the section opens past it)
-// in their tucked order. Ids travel as arguments, never inside the script.
-// Omarchy's own tray hosts the same section, so the two fight over it.
+// Whether Omarchy's own tray is on the bar too. It hosts the same section, so
+// the two fight over it.
 function hasStockTray(layout) {
   if (!layout) return false
   for (var key in layout) {
@@ -152,6 +151,10 @@ function hasStockTray(layout) {
   return false
 }
 
+// The command that untucks `ids`: Omarchy lets only bar plugins rewrite the
+// layout, so widgets move through `omarchy bar move`. They land on the
+// visible side of the divider (before it when the section opens past it)
+// in their tucked order. Ids travel as arguments, never inside the script.
 function untuckCommand(ids, tuckId, towardEnd) {
   var list = (Array.isArray(ids) ? ids : []).filter(function(id) { return typeof id === "string" && id !== "" })
   if (!list.length) return null
@@ -175,8 +178,9 @@ function tooltip(strings, count, open, cfg, secsText) {
 if (typeof module !== "undefined") {
   module.exports = {
     ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
-    resolve: resolve, opensTowardEnd: opensTowardEnd, glyph: glyph, chevronGlyph: chevronGlyph,
-    shownSpan: shownSpan, withSetting: withSetting, entryId: entryId, prettyName: prettyName,
-    tuckedIds: tuckedIds, emptyDropRoom: emptyDropRoom, untuckCommand: untuckCommand, hasStockTray: hasStockTray, tooltip: tooltip, flag: flag, wholeNumber: wholeNumber
+    resolve: resolve, withSetting: withSetting,
+    opensTowardEnd: opensTowardEnd, glyph: glyph, shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
+    toggleMethod: toggleMethod, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
+    untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip
   }
 }

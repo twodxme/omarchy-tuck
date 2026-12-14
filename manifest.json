@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tim.tuck",
   "name": "Tuck",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "twodxme",
   "description": "Tuck the bar widgets you rarely need behind a divider; click, hotkey, or auto-hide",
   "kinds": [
@@ -121,7 +121,8 @@
         "key": "showTooltip",
         "type": "boolean",
         "label": "Tooltip",
-        "defaultValue": true
+        "defaultValue": true,
+        "description": "A hint when you point at the arrow."
       },
       {
         "key": "animate",
