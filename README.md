@@ -113,6 +113,16 @@ Right-click the arrow, or set them from a script. Every setting is optional; a v
 | `hideWhenEmpty` | `true`, `false` | `false` | No arrow while nothing is tucked; it reappears while you drag a widget. |
 | `showTooltip` | `true`, `false` | `true` | Hover tooltip on the arrow. |
 | `animate` | `true`, `false` | `true` | Slide open and closed. Omarchy's own animation switch also turns it off. |
+| `alwaysHidden` | `true`, `false` | `false` | A second section that only a middle-click or the `all` command shows. Off, its items behave as tucked and keep their placement. |
+| `alwaysHiddenIds` | list of widget ids | `[]` | The widgets in the always-hidden section. Set by Tuck's settings popup, or by dragging while everything is shown. |
+| `appIcons` | icon key to `shown` or `hidden` | `{}` | Where each app icon sits; one not listed is tucked. Set by Tuck's settings popup. |
+| `autoHideGrace` | `true`, `false` | `true` | Wait 2 more seconds after whatever held Tuck open is gone before closing it. |
+| `collapseOnAppSwitch` | `true`, `false` | `true` | Click mode: close when another app takes focus. |
+| `keepOpenOnExternal` | `true`, `false` | `false` | Don't close by itself on displays other than the built-in one. |
+| `arrowEmoji` | one emoji or character | `""` | Shown in place of the arrow; only the last character typed is kept. Emoji keep their own colors. |
+| `fadeEmojiWhenOpen` | `true`, `false` | `true` | Draw the arrow emoji at 45% while open. |
+| `showDivider` | `true`, `false` | `true` | A solid line beside the arrow while open. The dashed line before the always-hidden section shows either way. |
+| `iconSpacing` | `default`, `compact`, `tight` | `default` | Space between app icons inside Tuck. Other widgets set their own width. |
 
 ```bash
 omarchy bar set tim.tuck openOn hover
@@ -136,8 +146,7 @@ omarchy bar set tim.tuck iconStyle caret
 ## Develop
 
 ```bash
-node tests/model.test.js
-node tests/consistency.test.js   # manifest, strings and this README agree
+for f in tests/*.test.js; do node "$f" || exit 1; done   # also checks that manifest, strings and this README agree
 omarchy plugin validate .
 ```
 

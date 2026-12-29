@@ -1,16 +1,15 @@
 const assert = require("assert")
-// TuckModel.js starts with QML's `.pragma library`, which node can't parse.
-const src = require("fs").readFileSync(require("path").join(__dirname, "../TuckModel.js"), "utf8")
-const mod = { exports: {} }
-new Function("module", src.replace(/^\.pragma library\s*/, ""))(mod)
-const m = mod.exports
+const m = require("./load")("TuckModel.js")
 
 // resolve: defaults
 const d = m.resolve(undefined)
 assert.deepStrictEqual(d, {
   openOn: "click", autoHide: true, autoHideSeconds: 10, startOpen: false, syncMonitors: true,
   iconStyle: "chevron", openToward: "auto", showCount: false, hideWhenEmpty: false,
-  showTooltip: true, animate: true
+  showTooltip: true, animate: true,
+  alwaysHidden: false, alwaysHiddenIds: [], appIcons: {}, autoHideGrace: true,
+  collapseOnAppSwitch: true, keepOpenOnExternal: false, arrowEmoji: "", fadeEmojiWhenOpen: true,
+  showDivider: true, iconSpacing: "default"
 })
 // resolve: junk falls back, strings from `omarchy bar set` are understood
 const j = m.resolve({ openOn: "<b>x</b>", autoHide: "false", autoHideSeconds: "abc", iconStyle: "nope", openToward: 7, showCount: "true", animate: 0 })
@@ -27,6 +26,26 @@ assert.strictEqual(m.resolve({ autoHideSeconds: -4 }).autoHideSeconds, 1)
 assert.strictEqual(m.resolve({ autoHideSeconds: 0 }).autoHide, false)
 assert.strictEqual(m.resolve({ autoHideSeconds: "0" }).autoHide, false)
 assert.strictEqual(m.resolve({ autoHideSeconds: "" }).autoHide, true)
+// resolve: junk in the newer settings
+const junk = m.resolve({ alwaysHiddenIds: ["a.b", 7, "", "a.b", "c.d"], appIcons: { k: "shown", x: "tucked", y: "nope", z: 3 }, iconSpacing: "wide", arrowEmoji: 5 })
+assert.deepStrictEqual(junk.alwaysHiddenIds, ["a.b", "c.d"])
+assert.deepStrictEqual(junk.appIcons, { k: "shown" })
+assert.strictEqual(junk.iconSpacing, "default"); assert.strictEqual(junk.arrowEmoji, "")
+assert.deepStrictEqual(m.resolve({ appIcons: ["x"] }).appIcons, {})
+assert.deepStrictEqual(m.resolve({ appIcons: { a: "hidden" } }).appIcons, { a: "hidden" })
+assert.deepStrictEqual(m.resolve({ alwaysHiddenIds: "a.b", appIcons: "shown" }).alwaysHiddenIds, [])
+assert.strictEqual(m.resolve({ alwaysHidden: "true", iconSpacing: "tight" }).alwaysHidden, true)
+
+// emoji: only the last character typed is kept, whole clusters survive
+assert.strictEqual(m.lastCharacter("ab"), "b")
+assert.strictEqual(m.lastCharacter("x🙂"), "🙂")
+assert.strictEqual(m.lastCharacter("👍🏽"), "👍🏽")
+assert.strictEqual(m.lastCharacter("a👨‍👩‍👧"), "👨‍👩‍👧")
+assert.strictEqual(m.lastCharacter("🇺🇸🇯🇵"), "🇯🇵")
+assert.strictEqual(m.lastCharacter("1️⃣"), "1️⃣")
+assert.strictEqual(m.lastCharacter("❤️"), "❤️")
+assert.strictEqual(m.lastCharacter(""), "")
+assert.strictEqual(m.resolve({ arrowEmoji: "ab🙂" }).arrowEmoji, "🙂")
 
 // direction
 assert.strictEqual(m.opensTowardEnd("auto", "end"), false)

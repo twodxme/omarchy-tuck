@@ -5,6 +5,7 @@
 var ICON_STYLES = ["chevron", "arrow", "caret", "double", "dots"]
 var OPEN_ON = ["click", "hover"]
 var OPEN_TOWARD = ["auto", "start", "end"]
+var ICON_SPACINGS = ["default", "compact", "tight"]
 
 // Nerd Font glyphs per style: [points toward bar start, points toward bar end].
 // Vertical bars rotate the glyph 90 degrees, so start/end read as up/down.
@@ -33,6 +34,62 @@ function wholeNumber(value, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.round(n)))
 }
 
+// Widget ids from shell.json: non-empty strings, each once.
+function idList(value) {
+  var ids = []
+  if (!Array.isArray(value)) return ids
+  for (var i = 0; i < value.length; i++) {
+    var id = value[i]
+    if (typeof id === "string" && id !== "" && ids.indexOf(id) === -1) ids.push(id)
+  }
+  return ids
+}
+
+// App icon key -> "shown" or "hidden". Tucked is the default, so isn't stored.
+function iconPlaces(value) {
+  var places = {}
+  if (!value || typeof value !== "object" || Array.isArray(value)) return places
+  for (var key in value) {
+    if (value[key] === "shown" || value[key] === "hidden") places[key] = value[key]
+  }
+  return places
+}
+
+// Code points that belong to the character before them: the zero-width joiner,
+// emoji presentation, keycap, skin tones and combining accents.
+function extendsCluster(code) {
+  return code === 0x200D || code === 0xFE0F || code === 0x20E3
+    || (code >= 0x1F3FB && code <= 0x1F3FF) || (code >= 0x0300 && code <= 0x036F)
+}
+
+// Flags are pairs of these.
+function regionalIndicator(code) {
+  return code >= 0x1F1E6 && code <= 0x1F1FF
+}
+
+// The last character typed, as a person sees it: an emoji built from several
+// code points stays whole. QML's JS has no Intl.Segmenter.
+function lastCharacter(text) {
+  var s = String(text || "")
+  var points = []
+  for (var i = 0; i < s.length; ) {
+    var code = s.codePointAt(i)
+    points.push(code)
+    i += code > 0xFFFF ? 2 : 1
+  }
+  if (!points.length) return ""
+  var from = points.length - 1
+  if (regionalIndicator(points[from])) {
+    // Flags pair up from the start of a run, so an odd one out stands alone.
+    var run = 1
+    while (run <= from && regionalIndicator(points[from - run])) run++
+    if (run % 2 === 0) from--
+  } else {
+    while (from > 0 && (extendsCluster(points[from]) || points[from - 1] === 0x200D)) from--
+  }
+  return String.fromCodePoint.apply(String, points.slice(from))
+}
+
 // Every setting, validated, with its default. Anything a user could type in
 // shell.json lands on a sane value rather than breaking the widget.
 function resolve(settings) {
@@ -50,7 +107,17 @@ function resolve(settings) {
     showCount: flag(s.showCount, false),
     hideWhenEmpty: flag(s.hideWhenEmpty, false),
     showTooltip: flag(s.showTooltip, true),
-    animate: flag(s.animate, true)
+    animate: flag(s.animate, true),
+    alwaysHidden: flag(s.alwaysHidden, false),
+    alwaysHiddenIds: idList(s.alwaysHiddenIds),
+    appIcons: iconPlaces(s.appIcons),
+    autoHideGrace: flag(s.autoHideGrace, true),
+    collapseOnAppSwitch: flag(s.collapseOnAppSwitch, true),
+    keepOpenOnExternal: flag(s.keepOpenOnExternal, false),
+    arrowEmoji: typeof s.arrowEmoji === "string" ? lastCharacter(s.arrowEmoji) : "",
+    fadeEmojiWhenOpen: flag(s.fadeEmojiWhenOpen, true),
+    showDivider: flag(s.showDivider, true),
+    iconSpacing: oneOf(s.iconSpacing, ICON_SPACINGS, "default")
   }
 }
 
@@ -178,6 +245,7 @@ function tooltip(strings, count, open, cfg, secsText) {
 if (typeof module !== "undefined") {
   module.exports = {
     ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
+    ICON_SPACINGS: ICON_SPACINGS, lastCharacter: lastCharacter,
     resolve: resolve, withSetting: withSetting,
     opensTowardEnd: opensTowardEnd, glyph: glyph, shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     toggleMethod: toggleMethod, tuckedIds: tuckedIds, hasStockTray: hasStockTray,

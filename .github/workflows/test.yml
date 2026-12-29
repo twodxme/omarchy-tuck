@@ -10,7 +10,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tests/model.test.js
-      - run: node tests/consistency.test.js
+      - run: for f in tests/*.test.js; do node "$f" || exit 1; done
       - name: Check JSON files parse
         run: for f in manifest.json i18n/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1; done
