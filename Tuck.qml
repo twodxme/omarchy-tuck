@@ -70,13 +70,15 @@ BarWidget {
   readonly property var tuckedIds: Model.tuckedIds(bar ? bar.layoutConfig : null)
   readonly property bool trayConflict: Model.hasStockTray(bar ? bar.layoutConfig : null)
 
-  // Settings arrive after the widget is built; apply "start open" once, the
-  // first time they do.
+  // Apply "start open" once, when the bar first delivers settings, so later
+  // edits never reopen it. The host sets `bar` just before them (and drops the
+  // entry's id, so a bare entry arrives empty); changes before that are only
+  // the widget being built. cfg may not have caught up yet.
   property bool startApplied: false
   onSettingsChanged: {
-    if (startApplied || !settings || !settings.id) return
+    if (startApplied || !bar) return
     startApplied = true
-    if (cfg.startOpen) expand()
+    if (Model.resolve(settings).startOpen) expand()
   }
 
   // ------------------------------------------- tray-section host contract
