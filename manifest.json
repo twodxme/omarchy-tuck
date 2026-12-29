@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "tim.tuck",
   "name": "Tuck",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "author": "twodxme",
-  "description": "Tuck the bar widgets you rarely need behind a divider; click, hotkey, or auto-hide",
+  "description": "Tuck the bar widgets and app icons you rarely need behind a divider; click, hotkey, or auto-hide",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Tuck",
-    "description": "Divider that collapses and expands the widgets dropped into it",
+    "description": "Divider that collapses and expands the widgets dropped into it and the apps' tray icons",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",
@@ -151,7 +151,7 @@
       {
         "key": "autoHideGrace",
         "type": "boolean",
-        "label": "Grace period",
+        "label": "Wait a moment before tucking away",
         "defaultValue": true,
         "description": "Wait 2 more seconds after whatever held Tuck open is gone before closing it."
       },
@@ -179,7 +179,7 @@
       {
         "key": "fadeEmojiWhenOpen",
         "type": "boolean",
-        "label": "Fade emoji while open",
+        "label": "Dim the emoji while open",
         "defaultValue": true,
         "description": "Draw the arrow emoji at 45% while open."
       },

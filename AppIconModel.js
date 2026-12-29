@@ -78,14 +78,31 @@ function visibleItems(items, layout, statusPassive) {
 }
 
 // With the always-hidden section off, hidden icons behave as tucked.
+function placeNow(key, appIcons, alwaysHidden) {
+  var place = placeOf(key, appIcons)
+  return place === "hidden" && !alwaysHidden ? "tucked" : place
+}
+
 function byPlace(items, appIcons, alwaysHidden) {
   var places = { shown: [], tucked: [], hidden: [] }
-  for (var i = 0; items && i < items.length; i++) {
-    var place = placeOf(iconKey(items[i]), appIcons)
-    if (place === "hidden" && !alwaysHidden) place = "tucked"
-    places[place].push(items[i])
-  }
+  for (var i = 0; items && i < items.length; i++)
+    places[placeNow(iconKey(items[i]), appIcons, alwaysHidden)].push(items[i])
   return places
+}
+
+// The settings popup's placement rows, { key, label, place }: one per key, in
+// the items' order. Items sharing a key share a row; one without a key has
+// no saved place, so no row.
+function placementRows(items, appIcons, alwaysHidden) {
+  var rows = []
+  var seen = {}
+  for (var i = 0; items && i < items.length; i++) {
+    var key = iconKey(items[i])
+    if (!key || seen[key]) continue
+    seen[key] = true
+    rows.push({ key: key, label: plainText(items[i].title || items[i].id), place: placeNow(key, appIcons, alwaysHidden) })
+  }
+  return rows
 }
 
 // A copy of `appIcons` with `key` moved. Tucked is the default, so isn't stored.
@@ -171,7 +188,7 @@ function menuRowHidden(atRoot, index, entry, itemTitle) {
 if (typeof module !== "undefined") {
   module.exports = {
     iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
-    byPlace: byPlace, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
+    byPlace: byPlace, placementRows: placementRows, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
     clickAction: clickAction, listed: listed, placeShows: placeShows, menuRowHidden: menuRowHidden
   }
 }

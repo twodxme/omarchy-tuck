@@ -568,10 +568,14 @@ function flipCommands(order, hiddenIds, nearIsIndexZero) {
   })
 }
 
-function tooltip(strings, count, open, cfg, secsText) {
-  var first = count === 0
-    ? strings.t("tooltip.empty")
-    : (open ? strings.t("tooltip.hide") : strings.tn("tooltip.show", count).arg(String(count)))
+// `count` is what a click shows (tucked widgets and app icons); `hasContent`
+// also counts the always-hidden ones.
+function tooltip(strings, count, hasContent, open, cfg, secsText) {
+  var first
+  if (!hasContent) first = strings.t("tooltip.empty")
+  else if (open) first = strings.t("tooltip.hide")
+  else if (count === 0) first = strings.t("tooltip.onlyHidden")
+  else first = strings.tn("tooltip.show", count).arg(String(count))
   var second
   if (cfg.openOn === "hover") second = strings.t("tooltip.hoverMode")
   else if (cfg.autoHide) second = strings.tn("tooltip.autoHideOn", cfg.autoHideSeconds).arg(secsText)

@@ -176,11 +176,13 @@ BarWidget {
 
   // The apps' tray items by place, { shown, tucked, hidden }. None while
   // Omarchy's tray is on the bar, so no icon shows twice.
-  readonly property var appItems: trayConflict
-    ? { shown: [], tucked: [], hidden: [] }
-    : AppIconModel.byPlace(
-        AppIconModel.visibleItems(SystemTray.items.values, bar ? bar.layoutConfig : null, Status.Passive),
-        cfg.appIcons, cfg.alwaysHidden)
+  readonly property var appIconList: trayConflict ? []
+    : AppIconModel.visibleItems(SystemTray.items.values, bar ? bar.layoutConfig : null, Status.Passive)
+  readonly property var appItems: AppIconModel.byPlace(appIconList, cfg.appIcons, cfg.alwaysHidden)
+  // Moves the icons with `key` to `place` ("shown", "tucked" or "hidden").
+  function setIconPlace(key, place) {
+    setSetting("appIcons", AppIconModel.withPlace(cfg.appIcons, key, place))
+  }
   readonly property real appIconExtent: AppIconModel.iconExtent(cfg.iconSpacing, Style.bar.iconSlot, Style.bar.iconSize)
 
   // The open app menu's item and the icon it hangs from. appMenuOpen (in
@@ -727,7 +729,7 @@ BarWidget {
       // thing a user has to act on.
       tooltipText: (root.trayConflict ? strings.t("tooltip.trayConflict") + (root.cfg.showTooltip ? "\n" : "") : "")
         + (root.cfg.showTooltip
-          ? Model.tooltip(strings, root.sectionCount, root.open, root.cfg, Commons.I18n.formatNumber(root.cfg.autoHideSeconds, 0))
+          ? Model.tooltip(strings, root.tuckedCount, root.hasContent, root.open, root.cfg, Commons.I18n.formatNumber(root.cfg.autoHideSeconds, 0))
           : "")
       onPressed: function(button) {
         if (button === Qt.RightButton) root.settingsOpen = !root.settingsOpen

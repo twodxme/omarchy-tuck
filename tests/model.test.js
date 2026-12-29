@@ -180,9 +180,13 @@ assert.strictEqual(m.stockTrayEntry(null), null)
 
 // tooltip
 const strings = { t: k => k, tn: (k, n) => ({ arg: x => `${k}(${n}):${x}` }) }
-assert.strictEqual(m.tooltip(strings, 0, false, d, "10"), "tooltip.empty\ntooltip.autoHideOn(10):10\ntooltip.settings")
-assert.strictEqual(m.tooltip(strings, 3, false, m.resolve({ openOn: "hover" }), "10"), "tooltip.show(3):3\ntooltip.hoverMode\ntooltip.settings")
-assert.strictEqual(m.tooltip(strings, 3, true, m.resolve({ autoHide: false }), "10"), "tooltip.hide\ntooltip.autoHideOff\ntooltip.settings")
+// the count is tucked widgets and app icons; "empty" only with nothing tucked or always hidden
+assert.strictEqual(m.tooltip(strings, 0, false, false, d, "10"), "tooltip.empty\ntooltip.autoHideOn(10):10\ntooltip.settings")
+assert.strictEqual(m.tooltip(strings, 3, true, false, m.resolve({ openOn: "hover" }), "10"), "tooltip.show(3):3\ntooltip.hoverMode\ntooltip.settings")
+assert.strictEqual(m.tooltip(strings, 3, true, true, m.resolve({ autoHide: false }), "10"), "tooltip.hide\ntooltip.autoHideOff\ntooltip.settings")
+// only always-hidden content: a click shows nothing, so point at the middle-click
+assert.strictEqual(m.tooltip(strings, 0, true, false, d, "10"), "tooltip.onlyHidden\ntooltip.autoHideOn(10):10\ntooltip.settings")
+assert.strictEqual(m.tooltip(strings, 0, true, true, d, "10"), "tooltip.hide\ntooltip.autoHideOn(10):10\ntooltip.settings")
 
 // emptyDropRoom: one widget's worth only while dragging over an empty section
 assert.strictEqual(m.emptyDropRoom(0, true, 26), 26)

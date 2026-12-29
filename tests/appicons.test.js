@@ -81,6 +81,19 @@ assert.strictEqual(a.menuRowHidden(true, 2, entry("", { isSeparator: true }), "x
 assert.strictEqual(a.menuRowHidden(false, 0, entry("", { isSeparator: true }), "x"), false)
 assert.strictEqual(a.menuRowHidden(true, 0, null, "x"), false)
 
+// The settings popup's rows: one per key, in the tray's order, labelled as
+// plain text; an icon without a key can't be placed, so has no row.
+assert.deepStrictEqual(a.placementRows([
+  it("tailscale", { title: "Tailscale" }), it("tailscale", { title: "Tailscale" }),
+  it("nm-applet", { title: "<b>Net</b>\nwork" }), it("", { title: "" }), it("steam_4")
+], { "nm-applet": "shown", steam_: "hidden" }, false), [
+  { key: "tailscale", label: "Tailscale", place: "tucked" },
+  { key: "nm-applet", label: "<b>Net</b> work", place: "shown" },
+  { key: "steam_", label: "steam_4", place: "tucked" }
+])
+assert.strictEqual(a.placementRows([it("steam_4")], { steam_: "hidden" }, true)[0].place, "hidden")
+assert.deepStrictEqual(a.placementRows(null, {}, true), [])
+
 // Taking over from the stock tray: pinned becomes shown, hidden becomes
 // always hidden (and wins over pinned), keyed like Tuck's own icons.
 assert.deepStrictEqual(a.importStockTray({ id: "omarchy.tray", pinned: ["nm-applet"], hidden: ["steam_3", "nm-applet"] }),

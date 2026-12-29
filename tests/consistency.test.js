@@ -25,6 +25,9 @@ assert.deepStrictEqual(field("iconSpacing").options, m.ICON_SPACINGS)
 assert.strictEqual(m.resolve({ autoHideSeconds: -1 }).autoHideSeconds, field("autoHideSeconds").min)
 assert.strictEqual(m.resolve({ autoHideSeconds: 1e6 }).autoHideSeconds, field("autoHideSeconds").max)
 
+// The version this branch ships.
+assert.strictEqual(manifest.version, "1.2.0")
+
 // The README documents every setting and the current version.
 for (const key of Object.keys(defaults)) assert.ok(readme.includes("| `" + key + "` |"), "README is missing " + key)
 assert.ok(readme.includes("- **" + manifest.version + ":**"), "README changelog is missing " + manifest.version)
@@ -34,6 +37,7 @@ const code = read("Tuck.qml") + read("TuckSettings.qml") + read("TuckModel.js") 
   + read("AppIcons.qml") + read("AppIconMenu.qml") + read("DividerLine.qml")
 const used = new Set(code.match(/"(?:tooltip|settings)\.[A-Za-z.]*[A-Za-z]"/g).map(s => s.slice(1, -1)))
 for (const style of m.ICON_STYLES) used.add("settings.iconStyle." + style)
+for (const p of ["shown", "tucked", "hidden"]) used.add("settings.place." + p)
 assert.deepStrictEqual([...used].filter(k => !(k in en)), [], "missing from en.json")
 assert.deepStrictEqual(Object.keys(en).filter(k => !used.has(k)), [], "unused in en.json")
 
