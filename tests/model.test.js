@@ -75,6 +75,24 @@ assert.deepStrictEqual(m.shownSpan(20, 0, -80, 100), { start: 20, length: 0 })
 assert.deepStrictEqual(m.shownSpan(0, 50, 0, 100), { start: 0, length: 50 })
 assert.strictEqual(m.shownSpan(0, 10, 50, 10), null)
 
+// revealTarget: 0 / tucked / full; holdOpen lifts only collapsed to tucked
+assert.strictEqual(m.revealTarget("collapsed", false, 60, 100), 0)
+assert.strictEqual(m.revealTarget("collapsed", true, 60, 100), 60)
+assert.strictEqual(m.revealTarget("open", false, 60, 100), 60)
+assert.strictEqual(m.revealTarget("open", true, 60, 100), 60)
+assert.strictEqual(m.revealTarget("all", false, 60, 100), 100)
+assert.strictEqual(m.revealTarget("all", true, 60, 100), 100)
+assert.strictEqual(m.revealTarget("bogus", false, 60, 100), 0)
+
+// revealGeometry
+// opening past the arrow: arrow fixed at 0, strip's near end at the clip start
+assert.deepStrictEqual(m.revealGeometry(true, 20, 60, 100), { chevronAt: 0, clipAt: 20, stripAt: 0 })
+assert.deepStrictEqual(m.revealGeometry(true, 20, 0, 100), { chevronAt: 0, clipAt: 20, stripAt: 0 })
+// opening before it: the arrow rides the clip's end, the strip's near end sits at the clip end
+assert.deepStrictEqual(m.revealGeometry(false, 20, 60, 100), { chevronAt: 60, clipAt: 0, stripAt: -40 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 0, 100), { chevronAt: 0, clipAt: 0, stripAt: -100 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 100, 100), { chevronAt: 100, clipAt: 0, stripAt: 0 })
+
 // withSetting keeps other keys, does not mutate
 const s = { id: "tim.tuck", autoHideSeconds: 5, autoHide: true }
 assert.deepStrictEqual(m.withSetting(s, "tim.tuck", "autoHide", false), { id: "tim.tuck", autoHideSeconds: 5, autoHide: false })

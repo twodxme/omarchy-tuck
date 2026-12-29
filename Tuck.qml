@@ -89,11 +89,18 @@ BarWidget {
   readonly property bool towardEnd: Model.opensTowardEnd(cfg.openToward, fixedEdge)
   // The section's widgets anchor to the edge nearest the divider.
   readonly property string sectionEdge: towardEnd ? "start" : "end"
-  property real revealProgress: open ? 1 : 0
-  readonly property real revealExtent: sectionExtent * revealProgress
   readonly property var sectionShown: content.sectionShown
 
-  Behavior on revealProgress {
+  // How much of the strip shows past the arrow, along the bar: none
+  // collapsed, the tucked part open, all of it in "all".
+  readonly property real tuckedLength: content.tuckedLength
+  readonly property real fullLength: content.stripLength
+  property real revealLength: Model.revealTarget(mode, holdOpen, tuckedLength, fullLength)
+  // The bar reads this to keep a panel's mark under its icon while the strip
+  // slides; any value that moves with it will do.
+  readonly property real revealProgress: fullLength > 0 ? Math.min(1, revealLength / fullLength) : 0
+
+  Behavior on revealLength {
     NumberAnimation {
       duration: root.cfg.animate ? Style.duration(root.open ? 180 : 120) : 0
       easing.type: Easing.OutCubic
@@ -191,55 +198,93 @@ BarWidget {
     id: content
     anchors.fill: parent
 
+    function along(item) { return root.vertical ? item.implicitHeight : item.implicitWidth }
+
     readonly property real chevronAlong: root.vertical ? chevron.implicitHeight : chevron.implicitWidth
-    readonly property real chevronAt: root.towardEnd ? 0 : root.revealExtent
-    readonly property real clipAt: root.towardEnd ? chevronAlong : 0
-    // Opening past the divider, the section slides out of it; opening before
-    // it, the widget grows toward the section, which carries it.
-    readonly property real sectionAt: root.towardEnd ? root.revealExtent - root.sectionExtent : 0
+    // The strip, near end to far: [tucked icons][section][hidden icons],
+    // laid out from the bar's start, so mirrored when it opens toward the start.
+    readonly property real tuckedIconsLength: along(tuckedIcons)
+    readonly property real sectionLength: root.sectionExtent
+    readonly property real hiddenIconsLength: along(hiddenIcons)
+    readonly property real stripLength: tuckedIconsLength + sectionLength + hiddenIconsLength
+    // From the near end through the split. Until the always-hidden split
+    // exists, the whole section is tucked.
+    readonly property real tuckedLength: tuckedIconsLength + sectionLength
+    readonly property real tuckedIconsAt: root.towardEnd ? 0 : hiddenIconsLength + sectionLength
+    readonly property real sectionInStrip: root.towardEnd ? tuckedIconsLength : hiddenIconsLength
+    readonly property real hiddenIconsAt: root.towardEnd ? tuckedIconsLength + sectionLength : 0
+
+    readonly property var geometry: Model.revealGeometry(root.towardEnd, chevronAlong, root.revealLength, stripLength)
     readonly property var sectionShown: {
-      var span = Model.shownSpan(clipAt, root.revealExtent, clipAt + sectionAt, root.sectionExtent)
+      var g = geometry
+      var span = Model.shownSpan(g.clipAt, root.revealLength, g.clipAt + g.stripAt + sectionInStrip, sectionLength)
       if (!span) return null
       return root.vertical
         ? { x: 0, y: span.start, width: root.barSize, height: span.length }
         : { x: span.start, y: 0, width: span.length, height: root.barSize }
     }
 
-    implicitWidth: root.vertical ? root.barSize : chevronAlong + root.revealExtent
-    implicitHeight: root.vertical ? chevronAlong + root.revealExtent : root.barSize
+    implicitWidth: root.vertical ? root.barSize : chevronAlong + root.revealLength
+    implicitHeight: root.vertical ? chevronAlong + root.revealLength : root.barSize
 
     Item {
       id: sectionClip
-      x: root.vertical ? 0 : content.clipAt
-      y: root.vertical ? content.clipAt : 0
-      width: root.vertical ? root.barSize : root.revealExtent
-      height: root.vertical ? root.revealExtent : root.barSize
+      x: root.vertical ? 0 : content.geometry.clipAt
+      y: root.vertical ? content.geometry.clipAt : 0
+      width: root.vertical ? root.barSize : root.revealLength
+      height: root.vertical ? root.revealLength : root.barSize
       clip: true
 
-      // The bar parents the tray section's widget list in here.
       Item {
-        id: sectionArea
-        x: root.vertical ? (root.barSize - width) / 2 : content.sectionAt
-        y: root.vertical ? content.sectionAt : (root.barSize - height) / 2
-        // Empty, it takes no room, except while a widget is dragged: then it
-        // holds one widget's worth, so the first one has somewhere to land.
-        readonly property real emptyRoom: Model.emptyDropRoom(root.sectionCount, root.barDragging, root.barSize)
-        implicitWidth: Math.max(childrenRect.width, emptyRoom)
-        implicitHeight: Math.max(childrenRect.height, emptyRoom)
-        width: implicitWidth
-        height: implicitHeight
+        id: strip
+        x: root.vertical ? 0 : content.geometry.stripAt
+        y: root.vertical ? content.geometry.stripAt : 0
+        width: root.vertical ? root.barSize : content.stripLength
+        height: root.vertical ? content.stripLength : root.barSize
 
-        Component.onCompleted: root.sectionHost = sectionArea
-        // A plugin rescan can tear this down after the widget is gone.
-        Component.onDestruction: if (root && root.sectionHost === sectionArea) root.sectionHost = null
+        // App icons tucked behind the arrow (Task 7 fills it).
+        Item {
+          id: tuckedIcons
+          x: root.vertical ? 0 : content.tuckedIconsAt
+          y: root.vertical ? content.tuckedIconsAt : 0
+          implicitWidth: 0
+          implicitHeight: 0
+        }
+
+        // The bar parents the tray section's widget list in here.
+        Item {
+          id: sectionArea
+          x: root.vertical ? (root.barSize - width) / 2 : content.sectionInStrip
+          y: root.vertical ? content.sectionInStrip : (root.barSize - height) / 2
+          // Empty, it takes no room, except while a widget is dragged: then it
+          // holds one widget's worth, so the first one has somewhere to land.
+          readonly property real emptyRoom: Model.emptyDropRoom(root.sectionCount, root.barDragging, root.barSize)
+          implicitWidth: Math.max(childrenRect.width, emptyRoom)
+          implicitHeight: Math.max(childrenRect.height, emptyRoom)
+          width: implicitWidth
+          height: implicitHeight
+
+          Component.onCompleted: root.sectionHost = sectionArea
+          // A plugin rescan can tear this down after the widget is gone.
+          Component.onDestruction: if (root && root.sectionHost === sectionArea) root.sectionHost = null
+        }
+
+        // Always-hidden app icons, at the far end (Task 7 fills it).
+        Item {
+          id: hiddenIcons
+          x: root.vertical ? 0 : content.hiddenIconsAt
+          y: root.vertical ? content.hiddenIconsAt : 0
+          implicitWidth: 0
+          implicitHeight: 0
+        }
       }
     }
 
     BarIconButton {
       id: chevron
       bar: root.bar
-      x: root.vertical ? 0 : content.chevronAt
-      y: root.vertical ? content.chevronAt : 0
+      x: root.vertical ? 0 : content.geometry.chevronAt
+      y: root.vertical ? content.geometry.chevronAt : 0
       width: implicitWidth
       height: implicitHeight
       text: Model.glyph(root.cfg.iconStyle, root.towardEnd, root.open)

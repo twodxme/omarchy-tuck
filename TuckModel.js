@@ -141,6 +141,25 @@ function glyph(style, towardEnd, open) {
   return pointsEnd ? pair[1] : pair[0]
 }
 
+// How far the strip shows past the arrow, along the bar: nothing collapsed,
+// the tucked part open, all of it in "all". A drag or a tucked widget's panel
+// (holdOpen) lifts a collapsed Tuck to the tucked part, never further.
+function revealTarget(mode, holdOpen, tuckedLength, fullLength) {
+  if (mode === "all") return fullLength
+  if (mode === "open" || holdOpen) return tuckedLength
+  return 0
+}
+
+// Where the arrow and the clip sit along the bar in the widget, and where the
+// strip sits inside the clip, for `revealLength` of a strip `stripLength`
+// long. The strip's near end stays beside the arrow, so the clip shows it
+// from the arrow outward. Opening past the arrow, the arrow stays at the
+// start; opening before it, the arrow rides the clip's end.
+function revealGeometry(towardEnd, chevronLength, revealLength, stripLength) {
+  if (towardEnd) return { chevronAt: 0, clipAt: chevronLength, stripAt: 0 }
+  return { chevronAt: revealLength, clipAt: 0, stripAt: revealLength - stripLength }
+}
+
 // The stretch of the section, `start` and `length` along the bar, that the
 // clip (`clipStart`, `clipLength`) shows: { start, length }, or null while
 // none of it shows. Same rule as the stock tray's shownSpan.
@@ -258,7 +277,8 @@ if (typeof module !== "undefined") {
     MODES: MODES, ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
     ICON_SPACINGS: ICON_SPACINGS, lastCharacter: lastCharacter,
     resolve: resolve, withSetting: withSetting,
-    opensTowardEnd: opensTowardEnd, glyph: glyph, shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
+    opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
+    shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     nextMethod: nextMethod, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
     untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip
   }
