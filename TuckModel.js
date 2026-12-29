@@ -390,7 +390,7 @@ function keepPresent(ids, order) {
 // tucked id never turns hidden later. For one drag: dropped between two
 // hidden widgets or beyond the last, the widget is hidden; dropped among
 // tucked ones, tucked; dropped at the split, it keeps its status, and a
-// newcomer is tucked. `intents` ({ id: "hidden" | "tucked" }) are moves Tuck
+// newcomer is tucked. A widget leaving the section doesn't break the run. `intents` ({ id: "hidden" | "tucked" }) are moves Tuck
 // made itself (setWidgetPlace, a flip): at the split, or when several moves
 // arrive as one change, they get the status Tuck meant. Anything else (a
 // hand edit) hides nothing new. Ids gone from the section are dropped.
@@ -402,7 +402,10 @@ function reconcileHidden(oldOrder, newOrder, hiddenIds, hint, intents) {
   // for what showed before the move.
   var listedBefore = idList(hiddenIds)
   for (var k in meant) if (listedBefore.indexOf(k) === -1) listedBefore.push(k)
-  var hiddenBefore = hiddenRun(before, listedBefore, false)
+  // Widgets that left (untucked, dragged out) don't break the run for the
+  // ones nearer than them.
+  var stayed = before.filter(function(x) { return after.indexOf(x) !== -1 })
+  var hiddenBefore = hiddenRun(stayed, listedBefore, false)
   var candidates = hiddenBefore.slice()
   function set(id, hidden) {
     candidates = without(candidates, id)

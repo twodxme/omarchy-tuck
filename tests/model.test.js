@@ -271,6 +271,25 @@ assert.deepStrictEqual(m.reconcileHidden(["a", "c", "b", "d"], ["a", "b", "c", "
   assert.deepStrictEqual(m.reconcileHidden(["d", "c", "b", "a"], ["a", "d", "c", "b"], ["c", "d"], "a"), [])
   assert.deepStrictEqual(m.reconcileHidden(["a", "d", "c", "b"], ["b", "a", "d", "c"], ["c", "d"], "b"), [])
 }
+// Removals (untuck, drag out): a widget leaving doesn't break the run for the ones nearer than it
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], ["c", "d"]), ["c"])            // the far hidden one leaves
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["b", "c", "d"]), ["b", "d"])   // one from the middle of the run
+// ...even with the list already pruned before the layout changed (review replays)
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], ["c"]), ["c"])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["b", "d"]), ["b", "d"])
+// a multi-id untuck, replayed one layout at a time (the sh loop moves one id per step), both orders
+{
+  let list = ["b", "c", "d"]
+  list = m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], list); assert.deepStrictEqual(list, ["b", "c"])
+  list = m.reconcileHidden(["a", "b", "c"], ["a", "b"], list); assert.deepStrictEqual(list, ["b"])
+  list = ["b", "c", "d"]
+  list = m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], list); assert.deepStrictEqual(list, ["b", "d"])
+  list = m.reconcileHidden(["a", "b", "d"], ["a", "b"], list); assert.deepStrictEqual(list, ["b"])
+  // untucking a tucked and a hidden one together
+  list = ["c", "d"]
+  list = m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "d"], list); assert.deepStrictEqual(list, ["c", "d"])
+  list = m.reconcileHidden(["b", "c", "d"], ["b", "c"], list); assert.deepStrictEqual(list, ["c"])
+}
 // a move Tuck made itself (setWidgetPlace, flip) carries its intent: honoured at the split
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "a", "c", "d"], ["c", "d", "a"], "a", { a: "hidden" }), ["a", "c", "d"])
 // tucking d from [c, d]: the list [c] is written first, while d still sits at the far end

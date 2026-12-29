@@ -289,19 +289,26 @@ BarWidget {
     runCommands(commands)
   }
 
-  // Untucks `ids` (the settings popup's buttons): the list first, keeping
-  // the run that will still show, then `omarchy bar move` each to the bar.
+  // Untucks `ids` (the settings popup's buttons) with `omarchy bar move`.
+  // The list isn't written first: the moves go one id at a time, and a
+  // list pruned ahead of them would break the run in the layouts between.
+  // Each step's reconcile drops the ids that left and keeps the rest.
   function untuck(ids) {
     var command = Model.untuckCommand(ids, moduleName, towardEnd, cfg.alwaysHiddenIds)
     if (!command || moving) return
-    var remaining = nearToFar(tuckedIds).filter(function(id) { return ids.indexOf(id) === -1 })
-    writeHiddenIds(Model.hiddenRun(remaining, command.hiddenIds, false))
     runCommands([command.argv])
   }
 
   // Runs argv lists one after another; a failure drops the rest.
   property var pendingCommands: []
-  readonly property bool moving: mover.running || pendingCommands.length > 0
+  readonly property bool movingHere: mover.running || pendingCommands.length > 0
+  // Moves on any bar count: they all edit the same layout.
+  readonly property bool moving: {
+    var all = bars()
+    for (var i = 0; i < all.length; i++) if (all[i] && all[i].movingHere === true) return true
+    return movingHere
+  }
+  onMovingChanged: if (!moving && flipPending) Qt.callLater(root.flip)
   function runCommands(commands) {
     pendingCommands = pendingCommands.concat(commands || [])
     runNext()
