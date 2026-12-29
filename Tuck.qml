@@ -101,9 +101,12 @@ BarWidget {
   // interface, so a measurement that doesn't fit the layout counts as failed
   // and everything is treated as tucked.
   property var measuredSlots: []
-  // Set once a settled measurement disagrees with the layout; until then a
-  // stale one keeps showing what it showed, rather than flashing everything.
-  property bool measureFailed: false
+  // Set once settled measurements a second apart both disagree with the
+  // layout (widgets moving between sections can take a moment); until then
+  // the last good one keeps showing what it showed, rather than flashing
+  // everything.
+  property int measureMisses: 0
+  readonly property bool measureFailed: measureMisses >= 2
   property bool measureWarned: false
   // Near to far: index 0 is at the bar's start, so near when opening toward the end.
   readonly property var sectionSlots: towardEnd ? measuredSlots : measuredSlots.slice().reverse()
@@ -113,8 +116,10 @@ BarWidget {
 
   function nearToFar(ids) { return towardEnd ? ids.slice() : ids.slice().reverse() }
 
-  // `settled`: the bar has had time to place the slots, so a mismatch is real.
-  function measureSlots(settled) {
+  // `stage`: 0 right after a change, 1 once the bar has had time to place
+  // the slots, 2 a second after a mismatch. Only a mismatch at stage 2
+  // counts as failed.
+  function measureSlots(stage) {
     var host = sectionHost
     var found = []
     function walk(item) {
@@ -133,11 +138,12 @@ BarWidget {
     var slots = Model.measuredSlots(found, sectionExtent, tuckedIds)
     if (slots) {
       measuredSlots = slots
-      measureFailed = false
-    } else if (settled) {
-      measureFailed = true
+      measureMisses = 0
+    } else {
+      measureMisses = Math.max(measureMisses, stage)
     }
-    if (measureFailed && !measureWarned) {
+    // Logged by one bar, not once per monitor.
+    if (measureFailed && !measureWarned && leads()) {
       measureWarned = true
       console.warn("tim.tuck: can't measure the tray section; treating every widget as tucked")
     }
@@ -147,17 +153,17 @@ BarWidget {
   Timer {
     id: measureTimer
     interval: 50
-    onTriggered: root.measureSlots(true)
+    onTriggered: root.measureSlots(1)
   }
   // A failed reading may just have been early: look again now and then.
   Timer {
     interval: 1000
     repeat: true
-    running: root.measureFailed
-    onTriggered: root.measureSlots(true)
+    running: root.measureMisses > 0
+    onTriggered: root.measureSlots(2)
   }
   function remeasure() {
-    Qt.callLater(root.measureSlots, false)
+    Qt.callLater(root.measureSlots, 0)
     measureTimer.restart()
   }
   onTuckedIdsChanged: { remeasure(); Qt.callLater(root.reconcile) }
@@ -208,16 +214,29 @@ BarWidget {
   function hintEverywhere(id) {
     bars().forEach(function(widget) { if (widget) widget.moveHint = id })
   }
+  // Moves Tuck itself is making, { id: "hidden" | "tucked" }, so the next
+  // changes give those widgets the status Tuck meant (reconcileHidden). Each
+  // is used up when its widget moves; a failed move drops them all.
+  property var moveIntents: ({})
+  function intendEverywhere(intents) {
+    bars().forEach(function(widget) { if (widget) widget.moveIntents = intents })
+  }
   function reconcile() {
-    if (!bar) return
+    // A plugin rescan can tear the widget down with this call still queued.
+    if (!bar || typeof nearToFar !== "function") return
     var now = tuckedIds
     var before = knownTray
     knownTray = now
     if (before === null || Model.sameList(before, now)) return
     var hint = moveHint
     moveHint = ""
+    var intents = moveIntents
+    var moved = Model.movedId(nearToFar(before), nearToFar(now), hint)
+    var left = {}
+    if (moved !== null) for (var key in intents) if (key !== moved) left[key] = intents[key]
+    moveIntents = left
     if (!leads()) return
-    writeHiddenIds(Model.reconcileHidden(nearToFar(before), nearToFar(now), cfg.alwaysHiddenIds, hint))
+    writeHiddenIds(Model.reconcileHidden(nearToFar(before), nearToFar(now), cfg.alwaysHiddenIds, hint, intents))
   }
 
   // When the opening direction flips, the far end changes sides: move the
@@ -238,29 +257,51 @@ BarWidget {
     flipPending = false
     // Flipped back before the last moves finished: nothing to do.
     if (knownTowardEnd === towardEnd) return
-    if (mover.running) { flipPending = true; return }
+    if (moving) { flipPending = true; return }
     knownTowardEnd = towardEnd
     var order = nearToFar(tuckedIds)
-    // Listed widgets outside the moving run would join it at the new far end.
-    writeHiddenIds(Model.hiddenRun(order, cfg.alwaysHiddenIds, true))
-    runCommands(Model.flipCommands(order, cfg.alwaysHiddenIds, towardEnd))
+    // What showed hidden is the run now at the near end; only it is kept.
+    var run = Model.hiddenRun(order, cfg.alwaysHiddenIds, true)
+    var commands = Model.flipCommands(order, cfg.alwaysHiddenIds, towardEnd)
+    writeHiddenIds(run)
+    if (commands.length) {
+      var intents = {}
+      run.forEach(function(id) { intents[id] = "hidden" })
+      intendEverywhere(intents)
+    }
+    runCommands(commands)
   }
 
   // Shows widget `id` tucked ("tucked") or always hidden ("hidden"): the
   // list first, then `omarchy bar move` to the split if it needs moving.
   function setWidgetPlace(id, place) {
     var order = nearToFar(tuckedIds)
-    if (order.indexOf(id) === -1 || mover.running) return
+    if (order.indexOf(id) === -1 || moving) return
     var toHidden = place === "hidden"
-    var others = cfg.alwaysHiddenIds.filter(function(x) { return x !== id })
-    var commands = Model.placeCommands(id, toHidden, order, others, towardEnd)
-    writeHiddenIds(toHidden ? others.concat([id]) : others)
-    if (commands.length) hintEverywhere(id)
+    var commands = Model.placeCommands(id, toHidden, order, cfg.alwaysHiddenIds, towardEnd)
+    writeHiddenIds(Model.placeList(id, toHidden, order, cfg.alwaysHiddenIds))
+    if (commands.length) {
+      var intents = {}
+      intents[id] = toHidden ? "hidden" : "tucked"
+      intendEverywhere(intents)
+      hintEverywhere(id)
+    }
     runCommands(commands)
+  }
+
+  // Untucks `ids` (the settings popup's buttons): the list first, keeping
+  // the run that will still show, then `omarchy bar move` each to the bar.
+  function untuck(ids) {
+    var command = Model.untuckCommand(ids, moduleName, towardEnd, cfg.alwaysHiddenIds)
+    if (!command || moving) return
+    var remaining = nearToFar(tuckedIds).filter(function(id) { return ids.indexOf(id) === -1 })
+    writeHiddenIds(Model.hiddenRun(remaining, command.hiddenIds, false))
+    runCommands([command.argv])
   }
 
   // Runs argv lists one after another; a failure drops the rest.
   property var pendingCommands: []
+  readonly property bool moving: mover.running || pendingCommands.length > 0
   function runCommands(commands) {
     pendingCommands = pendingCommands.concat(commands || [])
     runNext()
@@ -282,6 +323,7 @@ BarWidget {
       if (code !== 0) {
         console.warn("tim.tuck: moving a widget failed:", moverErrors.text)
         root.pendingCommands = []
+        root.intendEverywhere({})
       }
       Qt.callLater(root.runNext)
     }

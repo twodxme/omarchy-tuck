@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -21,28 +20,17 @@ PopupCard {
   // Open one frame after creation so the card fades in instead of popping.
   property bool ready: false
   Component.onCompleted: Qt.callLater(function() { settingsPopup.ready = true })
-  // Faded out after closing: hand the memory back, once any untucking is done,
-  // since unloading would cut it short.
+  // Faded out after closing: hand the memory back. Untucking runs in Tuck,
+  // so it carries on without the popup.
   // Deferred: unloading inside our own handler would destroy us mid-signal.
   function unloadIfDone() {
-    if (ready && !visible && !tuck.settingsOpen && !untucker.running) Qt.callLater(tuck.unloadSettings)
+    if (ready && !visible && !tuck.settingsOpen) Qt.callLater(tuck.unloadSettings)
   }
   onVisibleChanged: unloadIfDone()
 
-  // Untuck through Omarchy's own CLI; the bar reloads the layout itself.
-  function untuck(ids) {
-    var command = Model.untuckCommand(ids, tuck.moduleName, tuck.towardEnd, tuck.cfg.alwaysHiddenIds)
-    if (!command || settingsPopup.untucker.running) return
-    tuck.writeHiddenIds(command.hiddenIds)
-    settingsPopup.untucker.command = command.argv
-    settingsPopup.untucker.running = true
-  }
-  // Held in a property: PopupCard's children must be visual items.
-  readonly property Process untucker: Process {
-    stderr: StdioCollector { id: untuckErrors }
-    onExited: function(code) { if (code !== 0) console.warn("tim.tuck: untuck failed:", untuckErrors.text) }
-    onRunningChanged: if (!running) settingsPopup.unloadIfDone()
-  }
+  // Untuck through Omarchy's own CLI, by way of Tuck so it waits for any
+  // other move; the bar reloads the layout itself.
+  function untuck(ids) { tuck.untuck(ids) }
 
   // PopupCard closes on an outside click through owner.close(). The owner is
   // this object rather than the widget: a close() on the widget would make
@@ -230,7 +218,7 @@ PopupCard {
           Button {
             text: tuck.strings.t("settings.untuck")
             tooltipText: modelData
-            enabled: !settingsPopup.untucker.running
+            enabled: !tuck.moving
             opacity: enabled ? 1 : 0.5
             onClicked: settingsPopup.untuck([modelData])
           }
@@ -241,7 +229,7 @@ PopupCard {
         visible: tuck.tuckedIds.length > 1
         text: tuck.strings.t("settings.untuckAll")
         bordered: true
-        enabled: !settingsPopup.untucker.running
+        enabled: !tuck.moving
         opacity: enabled ? 1 : 0.5
         onClicked: settingsPopup.untuck(tuck.tuckedIds.slice())
       }

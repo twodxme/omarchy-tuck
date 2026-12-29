@@ -239,7 +239,9 @@ assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b", "
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "a", "c", "d"], ["c", "d"]), ["c", "d"])        // at the split, was tucked: stays
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d", "c"], ["c", "d"]), ["d", "c"])        // reorder inside hidden
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["a", "b", "n", "c"], ["c"]), ["c"])                       // new arrival at the split: tucked
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "c", "b", "a"], ["c", "d"]), ["c", "d"])        // not one drag: keep listed ids
+// not one drag: only the run the new order shows is stored. Ruling (fix round 1) overrides the brief's ["c", "d"]:
+// reversed, c and d sit outside the run, so they were already tucked; dropping them keeps that.
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "c", "b", "a"], ["c", "d"]), [])
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["a", "b"], ["c"]), [])                                    // untucked: dropped
 // an adjacent swap across the split: the hint says which widget was dragged
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "b", "d"], ["c", "d"], "b"), ["c", "b", "d"])  // b dragged past c: hidden
@@ -249,13 +251,38 @@ assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "b", "
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "d", "b", "c"], ["b", "c", "d"]), ["d", "b", "c"])
 // a newcomer dropped between hidden ones is hidden
 assert.deepStrictEqual(m.reconcileHidden(["a", "c", "d"], ["a", "c", "n", "d"], ["c", "d"]), ["c", "n", "d"])
-// Review focus 3: several moves at once (CLI, hand edit): listed ids that still exist keep their place in the list,
-// nothing new is hidden, and ids no longer in the section go
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["c", "a", "d", "b"], ["c", "d"]), ["c", "d"])
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b"], ["c", "d"]), ["d"])
+// Review focus 3: several moves at once (CLI, hand edit): nothing new is hidden, the stored list is the run
+// that shows, and ids no longer in the section go
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["c", "a", "d", "b"], ["c", "d"]), [])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d", "c"], ["c", "d"]), ["d", "c"])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b"], ["c", "d"]), [])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["c", "d"]), ["d"])
+// Review scenario A: c is listed but outside the run (tucked); dragged to the split it stays tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "c", "b", "d"], ["a", "b", "c", "d"], ["c", "d"], "c"), ["d"])
+// Review scenario B: after a reversing hand edit, two drags that touch neither c nor d hide nothing
+{
+  let list = m.reconcileHidden(["a", "b", "c", "d"], ["d", "c", "b", "a"], ["c", "d"])
+  assert.deepStrictEqual(list, [])
+  list = m.reconcileHidden(["d", "c", "b", "a"], ["a", "d", "c", "b"], list, "a")
+  assert.deepStrictEqual(list, [])
+  list = m.reconcileHidden(["a", "d", "c", "b"], ["b", "a", "d", "c"], list, "b")
+  assert.deepStrictEqual(list, [])
+  // the same drags with the stale list never rewritten (another instance wrote nothing) still hide nothing
+  assert.deepStrictEqual(m.reconcileHidden(["d", "c", "b", "a"], ["a", "d", "c", "b"], ["c", "d"], "a"), [])
+  assert.deepStrictEqual(m.reconcileHidden(["a", "d", "c", "b"], ["b", "a", "d", "c"], ["c", "d"], "b"), [])
+}
+// a move Tuck made itself (setWidgetPlace, flip) carries its intent: honoured at the split
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "a", "c", "d"], ["c", "d", "a"], "a", { a: "hidden" }), ["a", "c", "d"])
+// tucking d from [c, d]: the list [c] is written first, while d still sits at the far end
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d", "c"], ["c"], "d", { d: "tucked" }), ["c"])
+// a flip's moves one at a time: c, then d, to the new far end
+assert.deepStrictEqual(m.reconcileHidden(["d", "c", "b", "a"], ["d", "b", "a", "c"], ["c", "d"], "c", { c: "hidden", d: "hidden" }), ["c"])
+assert.deepStrictEqual(m.reconcileHidden(["d", "b", "a", "c"], ["b", "a", "d", "c"], ["c"], "d", { d: "hidden" }), ["d", "c"])
+// moves Tuck made, seen as one change (no single moved id): the intended ones count
+assert.deepStrictEqual(m.reconcileHidden(["d", "c", "b", "a"], ["b", "a", "d", "c"], ["c", "d"], "", { c: "hidden", d: "hidden" }), ["d", "c"])
 // Review focus 4: stale ids are dropped whenever the list is written
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["b", "a", "c"], ["gone.plugin", "c"]), ["c"])
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["c", "b", "a"], ["gone.plugin", "c"]), ["c"])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["c", "b", "a"], ["gone.plugin", "c"]), [])
 assert.deepStrictEqual(m.keepPresent(["gone.plugin", "c", "a", "c"], ["a", "b", "c"]), ["c", "a"])
 assert.deepStrictEqual(m.keepPresent(undefined, ["a"]), [])
 
@@ -273,6 +300,13 @@ assert.deepStrictEqual(m.placeCommands("d", false, ["a", "b", "c", "d"], ["c", "
 assert.deepStrictEqual(m.placeCommands("c", false, ["a", "b", "c", "d"], ["c", "d"], true), [])           // already at the split
 assert.deepStrictEqual(m.placeCommands("a", false, ["a", "b", "c", "d"], ["c", "d"], true), [])           // already tucked
 assert.deepStrictEqual(m.placeCommands("x", true, ["a", "b"], [], true), [])                             // not in the section
+// Review scenario C: b is listed but tucked; hiding c needs no move and stores only the run that shows
+assert.deepStrictEqual(m.placeCommands("c", true, ["a", "b", "c", "d"], ["b", "d"], true), [])
+assert.deepStrictEqual(m.placeList("c", true, ["a", "b", "c", "d"], ["b", "d"]), ["c", "d"])
+assert.deepStrictEqual(m.placeList("a", true, ["a", "b", "c", "d"], ["c", "d"]), ["a", "c", "d"])
+assert.deepStrictEqual(m.placeList("d", false, ["a", "b", "c", "d"], ["c", "d"]), ["c"])
+assert.deepStrictEqual(m.placeList("a", false, ["a", "b", "c", "d"], ["a", "d"]), ["d"])
+assert.deepStrictEqual(m.placeList("x", true, ["a", "b"], ["b", "gone"]), ["b"])
 
 // flipCommands: after the direction flips, the hidden run sits at the new near end; move it to the far end,
 // keeping the bar order. `order` is near→far under the new direction.
@@ -299,14 +333,17 @@ assert.deepStrictEqual(m.hiddenRun(["a", "b", "c", "d"], ["c", "d"], false), ["c
   const near = (bar, zero) => zero ? bar.slice() : bar.slice().reverse()
   for (const zero of [true, false]) {
     for (const id of ["a", "b", "c", "d"]) {
-      for (const hidden of [[], ["d"], ["c", "d"], ["b", "c", "d"]]) {
+      // the last two list ids outside the run (a, b): they are tucked and must stay so
+      for (const hidden of [[], ["d"], ["c", "d"], ["b", "c", "d"], ["a", "d"], ["b", "d"]]) {
+        const effective = m.hiddenRun(["a", "b", "c", "d"], hidden, false)
         for (const toHidden of [true, false]) {
           const bar = near(["a", "b", "c", "d"], zero)   // bar order whose near→far is a,b,c,d
-          const list = hidden.filter(x => x !== id).concat(toHidden ? [id] : [])
+          const list = m.placeList(id, toHidden, ["a", "b", "c", "d"], hidden)
           const after = near(apply(bar, m.placeCommands(id, toHidden, ["a", "b", "c", "d"], hidden, zero)), zero)
           const run = m.splitSection(after.map(x => ({ id: x, length: 1 })), list, true).hidden
-          assert.strictEqual(run.includes(id), toHidden, `${id} ${toHidden} ${hidden} ${zero}`)
-          for (const other of hidden) if (other !== id) assert.ok(run.includes(other), `${other} stays hidden`)
+          const want = effective.filter(x => x !== id).concat(toHidden ? [id] : []).sort()
+          assert.deepStrictEqual(run.slice().sort(), want, `${id} ${toHidden} ${hidden} ${zero}`)
+          assert.deepStrictEqual(list.slice().sort(), want, `stored list ${id} ${toHidden} ${hidden} ${zero}`)
         }
       }
     }

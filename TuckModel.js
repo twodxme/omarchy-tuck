@@ -384,28 +384,44 @@ function keepPresent(ids, order) {
 }
 
 // The always-hidden list after the section went from oldOrder to newOrder,
-// with `hint` as movedId takes it. For one drag: dropped between two hidden widgets or beyond the last, the
-// widget is hidden; dropped among tucked ones, tucked; dropped at the split,
-// it keeps its status, and a newcomer is tucked. Other listed ids that are
-// still in the section keep their status. Anything else (several moves, a
-// hand edit) keeps every listed id still in the section, in list order, so
-// nothing is newly hidden. Ids gone from the section are dropped.
-function reconcileHidden(oldOrder, newOrder, hiddenIds, hint) {
+// with `hint` as movedId takes it. Status always comes from the run that
+// shows before the change (a listed widget outside it is tucked), and the
+// list returned is the run that shows after it, near to far, so a listed but
+// tucked id never turns hidden later. For one drag: dropped between two
+// hidden widgets or beyond the last, the widget is hidden; dropped among
+// tucked ones, tucked; dropped at the split, it keeps its status, and a
+// newcomer is tucked. `intents` ({ id: "hidden" | "tucked" }) are moves Tuck
+// made itself (setWidgetPlace, a flip): at the split, or when several moves
+// arrive as one change, they get the status Tuck meant. Anything else (a
+// hand edit) hides nothing new. Ids gone from the section are dropped.
+function reconcileHidden(oldOrder, newOrder, hiddenIds, hint, intents) {
   var after = Array.isArray(newOrder) ? newOrder : []
-  var listed = idList(hiddenIds)
-  var id = movedId(oldOrder, newOrder, hint)
-  if (id === null) return keepPresent(listed, after)
-  var hiddenBefore = hiddenRun(oldOrder, listed, false)
-  var at = after.indexOf(id)
-  var nearer = at > 0 ? after[at - 1] : null
-  var farther = at + 1 < after.length ? after[at + 1] : null
-  var nearerHidden = nearer !== null && nearer !== id && hiddenBefore.indexOf(nearer) !== -1
-  var fartherHidden = farther !== null && hiddenBefore.indexOf(farther) !== -1
-  var hidden
-  if (nearerHidden) hidden = true                       // between two hidden ones, or beyond the last
-  else if (farther !== null && !fartherHidden) hidden = false  // among tucked ones
-  else hidden = (oldOrder || []).indexOf(id) !== -1 && listed.indexOf(id) !== -1  // at the split
-  return after.filter(function(x) { return x === id ? hidden : listed.indexOf(x) !== -1 })
+  var before = Array.isArray(oldOrder) ? oldOrder : []
+  var meant = intents && typeof intents === "object" ? intents : {}
+  // Tuck writes the list before it moves, so its own ids count as listed
+  // for what showed before the move.
+  var listedBefore = idList(hiddenIds)
+  for (var k in meant) if (listedBefore.indexOf(k) === -1) listedBefore.push(k)
+  var hiddenBefore = hiddenRun(before, listedBefore, false)
+  var candidates = hiddenBefore.slice()
+  function set(id, hidden) {
+    candidates = without(candidates, id)
+    if (hidden) candidates.push(id)
+  }
+  for (var key in meant) if (meant[key] === "hidden" || meant[key] === "tucked") set(key, meant[key] === "hidden")
+  var id = movedId(before, after, hint)
+  if (id !== null) {
+    var at = after.indexOf(id)
+    var nearer = at > 0 ? after[at - 1] : null
+    var farther = at + 1 < after.length ? after[at + 1] : null
+    var hidden
+    if (nearer !== null && hiddenBefore.indexOf(nearer) !== -1) hidden = true          // between two hidden ones, or beyond the last
+    else if (farther !== null && hiddenBefore.indexOf(farther) === -1) hidden = false  // among tucked ones
+    else if (meant[id] === "hidden" || meant[id] === "tucked") hidden = meant[id] === "hidden"  // at the split, as Tuck meant
+    else hidden = hiddenBefore.indexOf(id) !== -1                                      // at the split: as it was
+    set(id, hidden)
+  }
+  return hiddenRun(after, candidates, false)
 }
 
 function moveArgv(id, index) {
@@ -417,24 +433,38 @@ function barIndex(at, count, nearIsIndexZero) {
   return nearIsIndexZero ? at : count - 1 - at
 }
 
+// Where widget `id` goes to become always hidden (toHidden) or tucked: the
+// split between the two parts, as the run that shows now (a listed but
+// tucked id doesn't count) has it. Returns { order, list }: the near-to-far
+// order after the move and the always-hidden list to store, near to far.
+function placement(id, toHidden, order, hiddenIds) {
+  var ids = Array.isArray(order) ? order : []
+  var run = without(hiddenRun(ids, hiddenIds, false), id)
+  if (ids.indexOf(id) === -1) return { order: ids.slice(), list: run }
+  var rest = without(ids, id)
+  var at = rest.length - run.length
+  var target = rest.slice(0, at).concat([id], rest.slice(at))
+  return { order: target, list: toHidden ? [id].concat(run) : run }
+}
+
+// The always-hidden list to store when placing `id` (see placement).
+function placeList(id, toHidden, order, hiddenIds) {
+  return placement(id, toHidden, order, hiddenIds).list
+}
+
 // The `omarchy bar move` argv lists that make widget `id` always hidden
-// (toHidden) or tucked, by moving it to the split between the two parts if
-// it isn't already where its new status shows. `order` is near to far;
+// (toHidden) or tucked: none if it already shows that way with the list
+// placeList stores, else one move to the split. `order` is near to far;
 // `hiddenIds` may already have the change or not. --index is where the
 // widget ends up in the section's array.
 function placeCommands(id, toHidden, order, hiddenIds, nearIsIndexZero) {
   var ids = Array.isArray(order) ? order : []
   if (ids.indexOf(id) === -1) return []
-  var others = without(idList(hiddenIds), id)
-  var list = toHidden ? others.concat([id]) : others
-  var rest = without(ids, id)
-  var wanted = hiddenRun(rest, others, false)
-  var now = hiddenRun(ids, list, false)
-  var expected = toHidden ? wanted.concat([id]) : wanted
-  var settled = now.length === expected.length && expected.every(function(x) { return now.indexOf(x) !== -1 })
+  var place = placement(id, toHidden, ids, hiddenIds)
+  var now = hiddenRun(ids, place.list, false)
+  var settled = now.length === place.list.length && place.list.every(function(x) { return now.indexOf(x) !== -1 })
   if (settled) return []
-  var at = rest.length - wanted.length
-  return [moveArgv(id, barIndex(at, ids.length, nearIsIndexZero))]
+  return [moveArgv(id, barIndex(place.order.indexOf(id), ids.length, nearIsIndexZero))]
 }
 
 // After the opening direction flips, the always-hidden widgets sit at what is
@@ -474,6 +504,6 @@ if (typeof module !== "undefined") {
     untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip,
     stripOffsets: stripOffsets, measuredSlots: measuredSlots, hiddenRun: hiddenRun, splitSection: splitSection,
     sameList: sameList, movedId: movedId, keepPresent: keepPresent, reconcileHidden: reconcileHidden,
-    placeCommands: placeCommands, flipCommands: flipCommands
+    placeCommands: placeCommands, placeList: placeList, flipCommands: flipCommands
   }
 }
