@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -49,10 +50,11 @@ BarWidget {
   onExpandedChanged: {
     pointerVisited = expanded && pointerInside
     dismissed = !expanded && pointerInside
+    if (expanded) startClosing()
   }
   onPointerInsideChanged: {
     if (pointerInside) pointerVisited = expanded
-    else dismissed = false
+    else { dismissed = false; pointerLeftAt = Date.now() }
   }
   property bool settingsOpen: false
   // The popup exists only from opening until its fade-out finishes.
@@ -67,6 +69,75 @@ BarWidget {
   readonly property bool barDragging: !!bar && bar.traySectionDragActive === true
   readonly property bool holdOpen: barDragging || (!!bar && bar.traySectionPopoutOpen === true)
   readonly property bool open: expanded || holdOpen
+
+  // ----------------------------------------------------------------- closing
+
+  // Click mode closes by itself: after a while, and when another app takes
+  // focus. Each monitor's bar decides for itself.
+  property bool appMenuOpen: false
+  readonly property bool held: pointerInside || holdOpen || settingsOpen || appMenuOpen
+  property double openedAt: 0
+  // When something last held Tuck open; null if nothing has since it opened.
+  property var lastHeldAt: null
+  onHeldChanged: lastHeldAt = Date.now()
+  property double pointerLeftAt: 0
+  readonly property string screenName: {
+    var window = root.QsWindow.window
+    return window && window.screen ? window.screen.name : ""
+  }
+  readonly property bool closesHere: Model.closesByItself(cfg.keepOpenOnExternal, screenName)
+  // The focused window's app, "" for the bar or nothing.
+  readonly property string activeApp: ToplevelManager.activeToplevel
+    ? String(ToplevelManager.activeToplevel.appId || "") : ""
+  // The app a switch is judged against.
+  property string knownApp: ""
+  onActiveAppChanged: {
+    if (activeApp === "") return
+    switchTimer.interval = 300
+    switchTimer.restart()
+  }
+
+  function startClosing() {
+    openedAt = Date.now()
+    lastHeldAt = held ? openedAt : null
+    switchTimer.stop()
+    if (activeApp !== "") knownApp = activeApp
+  }
+
+  Timer {
+    interval: 1000
+    repeat: true
+    running: root.cfg.openOn === "click" && root.cfg.autoHide && root.expanded && root.closesHere
+    onTriggered: {
+      if (Model.autoHideDue({ openedAt: root.openedAt, now: Date.now(), seconds: root.cfg.autoHideSeconds,
+          held: root.held, lastHeldAt: root.lastHeldAt, grace: root.cfg.autoHideGrace }))
+        root.collapse()
+    }
+  }
+
+  Timer {
+    id: switchTimer
+    onTriggered: {
+      var state = { openOn: root.cfg.openOn, enabled: root.cfg.collapseOnAppSwitch,
+        previousApp: root.knownApp, app: root.activeApp, held: root.held,
+        grace: root.cfg.autoHideGrace, pointerAwayMs: Date.now() - root.pointerLeftAt }
+      if (root.expanded && root.closesHere) {
+        if (Model.appSwitchCloses(state)) {
+          root.collapse()
+        } else {
+          // Only the pointer grace in the way: look again once it has passed.
+          var away = state.pointerAwayMs
+          state.grace = false
+          if (Model.appSwitchCloses(state)) {
+            interval = Math.max(1, 2000 - away)
+            restart()
+            return
+          }
+        }
+      }
+      if (root.activeApp !== "") root.knownApp = root.activeApp
+    }
+  }
 
   readonly property var tuckedIds: Model.tuckedIds(bar ? bar.layoutConfig : null)
   readonly property bool trayConflict: Model.hasStockTray(bar ? bar.layoutConfig : null)
@@ -381,15 +452,6 @@ BarWidget {
   function act(action) {
     if (cfg.syncMonitors) actEverywhere(action)
     else root[methodFor([root], action)]()
-  }
-
-  // Click mode: close again after a while, but never under the pointer or
-  // while something is holding the section open.
-  Timer {
-    interval: root.cfg.autoHideSeconds * 1000
-    running: root.cfg.openOn === "click" && root.cfg.autoHide && root.expanded
-      && !root.pointerInside && !root.holdOpen && !root.settingsOpen
-    onTriggered: root.collapse()
   }
 
   // Hover mode: a short delay either way so passing the pointer over the bar

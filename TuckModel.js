@@ -4,6 +4,7 @@
 
 var MODES = ["collapsed", "open", "all"]
 var PEEK_MS = 350
+var GRACE_MS = 2000
 var ICON_STYLES = ["chevron", "arrow", "caret", "double", "dots"]
 var OPEN_ON = ["click", "hover"]
 var OPEN_TOWARD = ["auto", "start", "end"]
@@ -210,6 +211,37 @@ function nextMethod(modes, action, alwaysHidden) {
 // Peek: letting go of the key closes again only if it opened Tuck and was held.
 function peekReleaseCloses(collapsedAtPress, heldMs) {
   return collapsedAtPress && heldMs > PEEK_MS
+}
+
+// ---------------------------------------------------------------- closing
+
+// Whether auto-hide closes now. It counts from opening; with `grace`, if
+// something still held at the deadline, it waits 2 s after that is gone.
+function autoHideDue(state) {
+  var deadline = state.openedAt + state.seconds * 1000
+  if (state.held || state.now < deadline) return false
+  if (state.grace && state.lastHeldAt !== null && state.lastHeldAt >= deadline)
+    return state.now - state.lastHeldAt >= GRACE_MS
+  return true
+}
+
+// Whether another app taking focus closes (click mode). An empty app is the
+// bar or nothing. With `grace` the pointer must have been away for 2 s, since
+// with focus following the mouse, leaving the bar can itself switch apps.
+function appSwitchCloses(state) {
+  if (state.openOn !== "click" || !state.enabled || state.held) return false
+  if (!state.app || state.app === state.previousApp) return false
+  return !state.grace || state.pointerAwayMs >= GRACE_MS
+}
+
+// A laptop's own panel.
+function isBuiltInScreen(name) {
+  return /^(eDP|LVDS|DSI)/.test(String(name || ""))
+}
+
+// Whether the bar on this screen may close Tuck without being asked.
+function closesByItself(keepOpenOnExternal, screenName) {
+  return !keepOpenOnExternal || isBuiltInScreen(screenName)
 }
 
 function entryId(entry) {
@@ -505,7 +537,8 @@ if (typeof module !== "undefined") {
     resolve: resolve, withSetting: withSetting,
     opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
     shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
-    nextMethod: nextMethod, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
+    nextMethod: nextMethod, autoHideDue: autoHideDue, appSwitchCloses: appSwitchCloses,
+    isBuiltInScreen: isBuiltInScreen, closesByItself: closesByItself, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
     untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip,
     stripOffsets: stripOffsets, measuredSlots: measuredSlots, hiddenRun: hiddenRun, splitSection: splitSection,
     sameList: sameList, movedId: movedId, keepPresent: keepPresent, reconcileHidden: reconcileHidden,

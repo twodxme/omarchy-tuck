@@ -370,4 +370,30 @@ assert.deepStrictEqual(m.hiddenRun(["a", "b", "c", "d"], ["c", "d"], false), ["c
   }
 }
 
+// closing: auto-hide
+const base = { openedAt: 0, seconds: 10, held: false, lastHeldAt: null, grace: true }
+assert.strictEqual(m.autoHideDue({ ...base, now: 9999 }), false)
+assert.strictEqual(m.autoHideDue({ ...base, now: 10000 }), true)
+assert.strictEqual(m.autoHideDue({ ...base, now: 15000, held: true }), false)
+assert.strictEqual(m.autoHideDue({ ...base, now: 13000, lastHeldAt: 12000 }), false)    // inside the 2 s grace
+assert.strictEqual(m.autoHideDue({ ...base, now: 14000, lastHeldAt: 12000 }), true)
+assert.strictEqual(m.autoHideDue({ ...base, now: 13000, lastHeldAt: 12000, grace: false }), true)
+assert.strictEqual(m.autoHideDue({ ...base, now: 10500, lastHeldAt: 5000 }), true)      // held only before the deadline: no grace
+// closing: app switch
+const sw = { openOn: "click", enabled: true, previousApp: "firefox", app: "kitty", held: false, grace: true, pointerAwayMs: 5000 }
+assert.strictEqual(m.appSwitchCloses(sw), true)
+assert.strictEqual(m.appSwitchCloses({ ...sw, app: "firefox" }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, app: "" }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, openOn: "hover" }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, enabled: false }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, held: true }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, pointerAwayMs: 1999 }), false)
+assert.strictEqual(m.appSwitchCloses({ ...sw, pointerAwayMs: 0, grace: false }), true)
+// closing: external displays
+for (const n of ["eDP-1", "LVDS-1", "DSI-1"]) assert.strictEqual(m.isBuiltInScreen(n), true)
+for (const n of ["HDMI-A-1", "DP-2", "HEADLESS-2", ""]) assert.strictEqual(m.isBuiltInScreen(n), false)
+assert.strictEqual(m.closesByItself(true, "HDMI-A-1"), false)
+assert.strictEqual(m.closesByItself(true, "eDP-1"), true)
+assert.strictEqual(m.closesByItself(false, "HDMI-A-1"), true)
+
 console.log("model tests: ok")
