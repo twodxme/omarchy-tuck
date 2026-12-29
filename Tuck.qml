@@ -168,8 +168,24 @@ BarWidget {
     command: ["omarchy", "plugin", "disable", "omarchy.tray"]
     stderr: StdioCollector { id: trayRemoverErrors }
     onExited: function(code) {
-      if (code !== 0) root.trayError = AppIconModel.plainText(trayRemoverErrors.text) || "exit " + code
+      if (code !== 0) root.trayError = AppIconModel.plainText(trayRemoverErrors.text)
+        || strings.t("settings.trayRemoveExit").arg(String(code))
     }
+  }
+  // Once the stock tray is gone (by the button or from a terminal), its
+  // error goes too. The bar doesn't hand the section's widgets back to Tuck
+  // by itself: the stock tray's slots held them, and Tuck's own were left
+  // empty. Taking sectionHost away and back makes the bar build Tuck's
+  // section again, and the new slots take the widgets.
+  onTrayConflictChanged: {
+    if (trayConflict) return
+    trayError = ""
+    if (!sectionHost) return
+    sectionHost = null
+    Qt.callLater(root.restoreSectionHost)
+  }
+  function restoreSectionHost() {
+    if (root && !root.sectionHost) root.sectionHost = sectionArea
   }
 
   // ---------------------------------------------------------------- app icons
@@ -273,6 +289,8 @@ BarWidget {
   // the slots, 2 a second after a mismatch. Only a mismatch at stage 2
   // counts as failed.
   function measureSlots(stage) {
+    // The stock tray holds the section's widgets: nothing here to measure.
+    if (trayConflict) { measureMisses = 0; return }
     var host = sectionHost
     var found = []
     function walk(item) {
@@ -389,7 +407,7 @@ BarWidget {
     if (moved !== null) for (var key in intents) if (key !== moved) left[key] = intents[key]
     moveIntents = left
     if (!leads()) return
-    writeHiddenIds(Model.reconcileHidden(nearToFar(before), nearToFar(now), cfg.alwaysHiddenIds, hint, intents))
+    writeHiddenIds(Model.reconcileHidden(nearToFar(before), nearToFar(now), cfg.alwaysHiddenIds, hint, intents, cfg.alwaysHidden))
   }
 
   // When the opening direction flips, the far end changes sides: move the
@@ -722,14 +740,14 @@ BarWidget {
       // Without this the button hides itself while it has no text.
       hasVisualContent: true
       textRotation: root.vertical ? 90 : 0
-      labelText: root.cfg.showCount && !root.open && root.tuckedCount > 0 && !root.vertical
+      labelText: root.cfg.showCount && !root.open && root.tuckedCount > 0 && !root.vertical && !root.trayConflict
         ? Commons.I18n.formatNumber(root.tuckedCount, 0) : ""
       dimmed: !root.hasContent && !root.open
       // The conflict warning shows even with tooltips off: it's the one
       // thing a user has to act on.
       tooltipText: (root.trayConflict ? strings.t("tooltip.trayConflict") + (root.cfg.showTooltip ? "\n" : "") : "")
         + (root.cfg.showTooltip
-          ? Model.tooltip(strings, root.tuckedCount, root.hasContent, root.open, root.cfg, Commons.I18n.formatNumber(root.cfg.autoHideSeconds, 0))
+          ? Model.tooltip(strings, root.tuckedCount, root.hasContent, root.open, root.cfg, Commons.I18n.formatNumber(root.cfg.autoHideSeconds, 0), root.trayConflict)
           : "")
       onPressed: function(button) {
         if (button === Qt.RightButton) root.settingsOpen = !root.settingsOpen

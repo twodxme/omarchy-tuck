@@ -114,4 +114,11 @@ assert.deepStrictEqual(a.importStockTray("omarchy.tray"), { appIcons: {}, always
 assert.deepStrictEqual(a.importStockTray(null), { appIcons: {}, alwaysHidden: false })
 assert.deepStrictEqual(a.importStockTray({ pinned: "x", hidden: [5, ""] }), { appIcons: {}, alwaysHidden: false })
 
+// A chip click changes the place only when it picks another one: the host
+// ButtonGroup reports the already-selected chip too.
+assert.strictEqual(a.placeChange("tucked", "tucked"), null)
+assert.strictEqual(a.placeChange("hidden", "hidden"), null)
+assert.strictEqual(a.placeChange("tucked", "hidden"), "hidden")
+assert.strictEqual(a.placeChange("shown", "tucked"), "tucked")
+
 console.log("app icon tests: ok")

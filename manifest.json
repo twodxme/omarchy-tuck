@@ -63,7 +63,7 @@
         "type": "boolean",
         "label": "Tuck away automatically",
         "defaultValue": true,
-        "description": "Click mode: close again after autoHideSeconds. Waits while the pointer is over it, while a widget is dragged, and while a tucked widget's panel is open."
+        "description": "Click mode: close again after autoHideSeconds. Waits while the pointer is over it, while a widget is dragged, and while a tucked widget's panel, an app's menu or settings are open."
       },
       {
         "key": "autoHideSeconds",
@@ -118,14 +118,14 @@
         "type": "boolean",
         "label": "Show count",
         "defaultValue": false,
-        "description": "Number of tucked widgets beside the arrow while closed (horizontal bars)."
+        "description": "Number of tucked widgets and app icons beside the arrow while closed (horizontal bars). Always-hidden ones don't count."
       },
       {
         "key": "hideWhenEmpty",
         "type": "boolean",
         "label": "Hide when empty",
         "defaultValue": false,
-        "description": "No arrow while nothing is tucked; it reappears while a widget is dragged."
+        "description": "No arrow while nothing is tucked or always hidden; it reappears while a widget is dragged. Shown app icons stay."
       },
       {
         "key": "showTooltip",
@@ -151,9 +151,9 @@
       {
         "key": "autoHideGrace",
         "type": "boolean",
-        "label": "Wait a moment before tucking away",
+        "label": "Wait before tucking away",
         "defaultValue": true,
-        "description": "Wait 2 more seconds after whatever held Tuck open is gone before closing it."
+        "description": "If something still holds Tuck open when auto-hide runs out, wait 2 more seconds once it's gone before closing. On an app switch, also wait until the pointer has been off Tuck for 2 seconds."
       },
       {
         "key": "collapseOnAppSwitch",
@@ -167,7 +167,7 @@
         "type": "boolean",
         "label": "Stay open on external displays",
         "defaultValue": false,
-        "description": "Don't close by itself on displays other than the built-in one."
+        "description": "Click mode: don't close by itself on displays other than the built-in one."
       },
       {
         "key": "arrowEmoji",

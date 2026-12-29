@@ -124,6 +124,14 @@ function withPlace(appIcons, key, place) {
   return places
 }
 
+// What a click on a place chip changes: `chosen`, or null when it is the
+// place already showing. Omarchy's ButtonGroup reports a click on the
+// selected chip too, and storing what shows could erase a saved place (an
+// always-hidden icon shows as tucked while that section is off).
+function placeChange(current, chosen) {
+  return chosen === current ? null : chosen
+}
+
 // Omarchy's tray entry as Tuck settings: pinned icons become shown, hidden
 // ones always hidden (hidden wins), the rest stay tucked.
 function importStockTray(trayEntry) {
@@ -197,7 +205,7 @@ function menuRowHidden(atRoot, index, entry, itemTitle) {
 if (typeof module !== "undefined") {
   module.exports = {
     iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
-    byPlace: byPlace, placementRows: placementRows, iconLabel: iconLabel, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
+    byPlace: byPlace, placementRows: placementRows, iconLabel: iconLabel, withPlace: withPlace, placeChange: placeChange, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
     clickAction: clickAction, listed: listed, placeShows: placeShows, menuRowHidden: menuRowHidden
   }
 }

@@ -335,7 +335,12 @@ PopupCard {
           ButtonGroup {
             options: settingsPopup.placeOptions(["shown", "tucked", "hidden"], modelData.id)
             value: modelData.place
-            onChanged: function(v) { tuck.setIconPlace(modelData.key, v) }
+            enabled: !tuck.moving
+            opacity: enabled ? 1 : 0.5
+            onChanged: function(v) {
+              var place = AppIconModel.placeChange(modelData.place, v)
+              if (place !== null) tuck.setIconPlace(modelData.key, place)
+            }
           }
         }
       }
@@ -360,12 +365,16 @@ PopupCard {
           Row {
             spacing: Style.space(8)
             ButtonGroup {
+              id: widgetPlaces
               visible: tuck.cfg.alwaysHidden
               options: settingsPopup.placeOptions(["tucked", "hidden"])
               value: tuck.split.hidden.indexOf(modelData) !== -1 ? "hidden" : "tucked"
               enabled: !tuck.moving
               opacity: enabled ? 1 : 0.5
-              onChanged: function(v) { tuck.setWidgetPlace(modelData, v) }
+              onChanged: function(v) {
+                var place = AppIconModel.placeChange(widgetPlaces.value, v)
+                if (place !== null) tuck.setWidgetPlace(modelData, place)
+              }
             }
             Button {
               text: tuck.strings.t("settings.untuck")

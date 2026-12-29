@@ -70,7 +70,7 @@ Prefer Omarchy's stock tray instead? Skip step 1 and switch it back on with `oma
 - **Middle-click** the arrow to show everything, the always-hidden section too. Middle-click again to go back to the tucked part. With the always-hidden section off, it acts as a click.
 - **Drag** a widget along the bar and the divider opens: drop it inside to tuck it, drag one out to bring it back. Tucked widgets keep working exactly as they do on the bar, panels included.
 - **Right-click** the arrow for settings, including where each app icon goes and a list of tucked widgets with **Untuck** buttons.
-- **Auto-hide** folds the divider again 10 seconds after it opens. The countdown waits while the pointer is over it, while you drag, and while a panel, an app's menu or settings are open, then 2 seconds more.
+- **Auto-hide** folds the divider again 10 seconds after it opens. The countdown waits while the pointer is over it, while you drag, and while a panel, an app's menu or settings are open. With **Wait before tucking away** on, and something still holding it at the deadline, it waits 2 seconds more once that's gone.
 - **Switching apps** folds it too in click mode, 0.3 seconds after another app takes focus. Moving between windows of one app doesn't count.
 
 Or tuck widgets from the command line; they live in the bar's `tray` section:
@@ -143,9 +143,9 @@ Right-click the arrow, or set them from a script. Every setting is optional; a v
 | `alwaysHidden` | `true`, `false` | `false` | A second section that only a middle-click or the `all` command shows. Off, its items behave as tucked and keep their placement. |
 | `alwaysHiddenIds` | list of widget ids | `[]` | The widgets in the always-hidden section. Set by Tuck's settings popup, or by dragging while everything is shown. |
 | `appIcons` | icon key to `shown` or `hidden` | `{}` | Where each app icon sits; one not listed is tucked. Set by Tuck's settings popup. |
-| `autoHideGrace` | `true`, `false` | `true` | Wait 2 more seconds after whatever held Tuck open is gone before closing it. On an app switch, also wait until the pointer has been off Tuck for 2 seconds, for focus that follows the mouse. |
+| `autoHideGrace` | `true`, `false` | `true` | If something still holds Tuck open when auto-hide runs out, wait 2 more seconds once it's gone before closing. On an app switch, also wait until the pointer has been off Tuck for 2 seconds, for focus that follows the mouse. |
 | `collapseOnAppSwitch` | `true`, `false` | `true` | Click mode: close when another app takes focus. Moving between windows of one app, or to the bar, doesn't count. |
-| `keepOpenOnExternal` | `true`, `false` | `false` | Don't close by itself on displays other than the built-in one (`eDP`, `LVDS` or `DSI`). |
+| `keepOpenOnExternal` | `true`, `false` | `false` | Click mode: don't close by itself on displays other than the built-in one (`eDP`, `LVDS` or `DSI`). |
 | `arrowEmoji` | one emoji or character | `""` | Shown in place of the arrow; only the last character typed is kept. Emoji keep their own colors. |
 | `fadeEmojiWhenOpen` | `true`, `false` | `true` | Draw the arrow emoji at 45% while open. |
 | `showDivider` | `true`, `false` | `true` | A solid line beside the arrow while open. The dashed line before the always-hidden section shows either way. |

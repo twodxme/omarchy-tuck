@@ -187,6 +187,10 @@ assert.strictEqual(m.tooltip(strings, 3, true, true, m.resolve({ autoHide: false
 // only always-hidden content: a click shows nothing, so point at the middle-click
 assert.strictEqual(m.tooltip(strings, 0, true, false, d, "10"), "tooltip.onlyHidden\ntooltip.autoHideOn(10):10\ntooltip.settings")
 assert.strictEqual(m.tooltip(strings, 0, true, true, d, "10"), "tooltip.hide\ntooltip.autoHideOn(10):10\ntooltip.settings")
+// while Omarchy's tray holds the section Tuck shows nothing: no count line (the conflict warning leads instead)
+assert.strictEqual(m.tooltip(strings, 3, true, false, d, "10", true), "tooltip.autoHideOn(10):10\ntooltip.settings")
+assert.strictEqual(m.tooltip(strings, 0, false, false, d, "10", true), "tooltip.autoHideOn(10):10\ntooltip.settings")
+assert.strictEqual(m.tooltip(strings, 3, true, false, d, "10", false), "tooltip.show(3):3\ntooltip.autoHideOn(10):10\ntooltip.settings")
 
 // emptyDropRoom: one widget's worth only while dragging over an empty section
 assert.strictEqual(m.emptyDropRoom(0, true, 26), 26)
@@ -302,6 +306,11 @@ assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "d"], 
   list = m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "d"], list); assert.deepStrictEqual(list, ["c", "d"])
   list = m.reconcileHidden(["b", "c", "d"], ["b", "c"], list); assert.deepStrictEqual(list, ["c"])
 }
+// with the always-hidden section off (enabled false), a drag rewrites nothing: ids that left are pruned, the rest kept as listed
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "d", "a"], ["c", "d"], "a", {}, false), ["c", "d"])   // would hide a
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b", "c"], ["c", "d"], "d", {}, false), ["c", "d"])   // would tuck d
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], ["b", "d", "c"], null, {}, false), ["b", "c"])  // d left: pruned, order kept
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "d", "a"], ["c", "d"], "a", {}, true), ["c", "d", "a"]) // on: as before
 // a move Tuck made itself (setWidgetPlace, flip) carries its intent: honoured at the split
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "a", "c", "d"], ["c", "d", "a"], "a", { a: "hidden" }), ["a", "c", "d"])
 // tucking d from [c, d]: the list [c] is written first, while d still sits at the far end

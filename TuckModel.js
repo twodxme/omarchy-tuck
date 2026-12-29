@@ -476,8 +476,12 @@ function keepPresent(ids, order) {
 // made itself (setWidgetPlace, a flip): at the split, or when several moves
 // arrive as one change, they get the status Tuck meant. Anything else (a
 // hand edit) hides nothing new. Ids gone from the section are dropped.
-function reconcileHidden(oldOrder, newOrder, hiddenIds, hint, intents) {
+// With `enabled` false (the always-hidden section off, so everything shows
+// as tucked) a drag decides nothing: the list keeps its ids, as listed,
+// less those gone from the section.
+function reconcileHidden(oldOrder, newOrder, hiddenIds, hint, intents, enabled) {
   var after = Array.isArray(newOrder) ? newOrder : []
+  if (enabled === false) return keepPresent(hiddenIds, after)
   var before = Array.isArray(oldOrder) ? oldOrder : []
   var meant = intents && typeof intents === "object" ? intents : {}
   // Tuck writes the list before it moves, so its own ids count as listed
@@ -569,10 +573,13 @@ function flipCommands(order, hiddenIds, nearIsIndexZero) {
 }
 
 // `count` is what a click shows (tucked widgets and app icons); `hasContent`
-// also counts the always-hidden ones.
-function tooltip(strings, count, hasContent, open, cfg, secsText) {
+// also counts the always-hidden ones. With `conflict` (Omarchy's tray holds
+// the section, so Tuck shows none of it) there is no count line: the
+// conflict warning leads instead.
+function tooltip(strings, count, hasContent, open, cfg, secsText, conflict) {
   var first
-  if (!hasContent) first = strings.t("tooltip.empty")
+  if (conflict) first = ""
+  else if (!hasContent) first = strings.t("tooltip.empty")
   else if (open) first = strings.t("tooltip.hide")
   else if (count === 0) first = strings.t("tooltip.onlyHidden")
   else first = strings.tn("tooltip.show", count).arg(String(count))
@@ -580,7 +587,7 @@ function tooltip(strings, count, hasContent, open, cfg, secsText) {
   if (cfg.openOn === "hover") second = strings.t("tooltip.hoverMode")
   else if (cfg.autoHide) second = strings.tn("tooltip.autoHideOn", cfg.autoHideSeconds).arg(secsText)
   else second = strings.t("tooltip.autoHideOff")
-  return first + "\n" + second + "\n" + strings.t("tooltip.settings")
+  return (first ? first + "\n" : "") + second + "\n" + strings.t("tooltip.settings")
 }
 
 if (typeof module !== "undefined") {
