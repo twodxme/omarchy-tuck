@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "tim.tuck",
   "name": "Tuck",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "author": "twodxme",
-  "description": "Tuck the bar widgets you rarely need behind a divider; click, hotkey, or auto-hide",
+  "description": "Tuck the bar widgets and app icons you rarely need behind a divider; click, hotkey, or auto-hide",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Tuck",
-    "description": "Divider that collapses and expands the widgets dropped into it",
+    "description": "Divider that collapses and expands the widgets dropped into it and the apps' tray icons",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",
@@ -34,7 +34,17 @@
       "showCount": false,
       "hideWhenEmpty": false,
       "showTooltip": true,
-      "animate": true
+      "animate": true,
+      "alwaysHidden": false,
+      "alwaysHiddenIds": [],
+      "appIcons": {},
+      "autoHideGrace": true,
+      "collapseOnAppSwitch": true,
+      "keepOpenOnExternal": false,
+      "arrowEmoji": "",
+      "fadeEmojiWhenOpen": true,
+      "showDivider": true,
+      "iconSpacing": "default"
     },
     "schema": [
       {
@@ -53,7 +63,7 @@
         "type": "boolean",
         "label": "Tuck away automatically",
         "defaultValue": true,
-        "description": "Click mode: close again after autoHideSeconds. Waits while the pointer is over it, while a widget is dragged, and while a tucked widget's panel is open."
+        "description": "Click mode: close again after autoHideSeconds. Waits while the pointer is over it, while a widget is dragged, and while a tucked widget's panel, an app's menu or settings are open."
       },
       {
         "key": "autoHideSeconds",
@@ -108,14 +118,14 @@
         "type": "boolean",
         "label": "Show count",
         "defaultValue": false,
-        "description": "Number of tucked widgets beside the arrow while closed (horizontal bars)."
+        "description": "Number of tucked widgets and app icons beside the arrow while closed (horizontal bars). Always-hidden ones don't count."
       },
       {
         "key": "hideWhenEmpty",
         "type": "boolean",
         "label": "Hide when empty",
         "defaultValue": false,
-        "description": "No arrow while nothing is tucked; it reappears while a widget is dragged."
+        "description": "No arrow while nothing is tucked or always hidden; it reappears while a widget is dragged. Shown app icons stay."
       },
       {
         "key": "showTooltip",
@@ -130,6 +140,67 @@
         "label": "Animate",
         "defaultValue": true,
         "description": "Slide open and closed. Omarchy's global animation switch also turns it off."
+      },
+      {
+        "key": "alwaysHidden",
+        "type": "boolean",
+        "label": "Always-hidden section",
+        "defaultValue": false,
+        "description": "A second section that only a middle-click or the all command shows. Off, its items behave as tucked and keep their placement."
+      },
+      {
+        "key": "autoHideGrace",
+        "type": "boolean",
+        "label": "Wait before tucking away",
+        "defaultValue": true,
+        "description": "If something still holds Tuck open when auto-hide runs out, wait 2 more seconds once it's gone before closing. On an app switch, also wait until the pointer has been off Tuck for 2 seconds."
+      },
+      {
+        "key": "collapseOnAppSwitch",
+        "type": "boolean",
+        "label": "Tuck away on app switch",
+        "defaultValue": true,
+        "description": "Click mode: close when another app takes focus."
+      },
+      {
+        "key": "keepOpenOnExternal",
+        "type": "boolean",
+        "label": "Stay open on external displays",
+        "defaultValue": false,
+        "description": "Click mode: don't close by itself on displays other than the built-in one."
+      },
+      {
+        "key": "arrowEmoji",
+        "type": "string",
+        "label": "Arrow emoji",
+        "defaultValue": "",
+        "description": "One emoji or character in place of the arrow; only the last one typed is kept."
+      },
+      {
+        "key": "fadeEmojiWhenOpen",
+        "type": "boolean",
+        "label": "Dim the emoji while open",
+        "defaultValue": true,
+        "description": "Draw the arrow emoji at 45% while open."
+      },
+      {
+        "key": "showDivider",
+        "type": "boolean",
+        "label": "Divider line",
+        "defaultValue": true,
+        "description": "A solid line beside the arrow while open. The dashed line before the always-hidden section shows either way."
+      },
+      {
+        "key": "iconSpacing",
+        "type": "enum",
+        "label": "App icon spacing",
+        "options": [
+          "default",
+          "compact",
+          "tight"
+        ],
+        "defaultValue": "default",
+        "description": "Space between app icons inside Tuck. Other widgets set their own width."
       }
     ]
   },

@@ -1,9 +1,9 @@
 import QtQuick
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "TuckModel.js" as Model
+import "AppIconModel.js" as AppIconModel
 
 // Tuck's settings popup. Tuck.qml loads this file only while the popup is
 // open (and for its fade-out), so the bar never holds these controls, and
@@ -15,32 +15,31 @@ PopupCard {
   owner: settingsOwner
   bar: tuck.bar
   open: tuck.settingsOpen && ready
-  contentWidth: settingsPopup.fittedContentWidth(Style.space(340))
+  contentWidth: settingsPopup.fittedContentWidth(Style.space(380))
   contentHeight: settingsPopup.fittedContentHeight(settingsColumn.implicitHeight)
 
   // Open one frame after creation so the card fades in instead of popping.
   property bool ready: false
   Component.onCompleted: Qt.callLater(function() { settingsPopup.ready = true })
-  // Faded out after closing: hand the memory back, once any untucking is done,
-  // since unloading would cut it short.
+  // Faded out after closing: hand the memory back. Untucking runs in Tuck,
+  // so it carries on without the popup.
   // Deferred: unloading inside our own handler would destroy us mid-signal.
   function unloadIfDone() {
-    if (ready && !visible && !tuck.settingsOpen && !untucker.running) Qt.callLater(tuck.unloadSettings)
+    if (ready && !visible && !tuck.settingsOpen) Qt.callLater(tuck.unloadSettings)
   }
   onVisibleChanged: unloadIfDone()
 
-  // Untuck through Omarchy's own CLI; the bar reloads the layout itself.
-  function untuck(ids) {
-    var command = Model.untuckCommand(ids, tuck.moduleName, tuck.towardEnd)
-    if (!command || settingsPopup.untucker.running) return
-    settingsPopup.untucker.command = command
-    settingsPopup.untucker.running = true
-  }
-  // Held in a property: PopupCard's children must be visual items.
-  readonly property Process untucker: Process {
-    stderr: StdioCollector { id: untuckErrors }
-    onExited: function(code) { if (code !== 0) console.warn("tim.tuck: untuck failed:", untuckErrors.text) }
-    onRunningChanged: if (!running) settingsPopup.unloadIfDone()
+  // Untuck through Omarchy's own CLI, by way of Tuck so it waits for any
+  // other move; the bar reloads the layout itself.
+  function untuck(ids) { tuck.untuck(ids) }
+
+  // One row per app icon key, with its place.
+  readonly property var iconRows: AppIconModel.placementRows(tuck.appIconList, tuck.cfg.appIcons, tuck.cfg.alwaysHidden)
+  // ButtonGroup options for `places`; always hidden only with that section
+  // on. `tip`, if any, is each option's tooltip (an app icon's full id).
+  function placeOptions(places, tip) {
+    return places.filter(function(p) { return p !== "hidden" || tuck.cfg.alwaysHidden })
+      .map(function(p) { return { value: p, label: tuck.strings.t("settings.place." + p), tooltip: tip || "" } })
   }
 
   // PopupCard closes on an outside click through owner.close(). The owner is
@@ -105,6 +104,22 @@ PopupCard {
         color: Commons.Color.urgent
       }
 
+      PlainText {
+        visible: tuck.trayConflict && tuck.trayError !== ""
+        width: parent.width
+        text: tuck.strings.t("settings.useTuckFailed").arg(tuck.trayError)
+        color: Commons.Color.urgent
+      }
+
+      Button {
+        visible: tuck.trayConflict
+        text: tuck.strings.t("settings.useTuck")
+        bordered: true
+        enabled: !tuck.removingTray
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.useTuckInstead()
+      }
+
       // ------------------------------------------------------- behavior
       PanelSectionHeader { text: tuck.strings.t("settings.behavior") }
 
@@ -141,6 +156,36 @@ PopupCard {
 
       Toggle {
         width: parent.width
+        label: tuck.strings.t("settings.collapseOnAppSwitch")
+        description: tuck.strings.t("settings.collapseOnAppSwitch.desc")
+        checked: tuck.cfg.collapseOnAppSwitch
+        enabled: tuck.cfg.openOn === "click"
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.setSetting("collapseOnAppSwitch", !tuck.cfg.collapseOnAppSwitch)
+      }
+
+      Toggle {
+        width: parent.width
+        label: tuck.strings.t("settings.autoHideGrace")
+        description: tuck.strings.t("settings.autoHideGrace.desc")
+        checked: tuck.cfg.autoHideGrace
+        enabled: tuck.cfg.openOn === "click" && (tuck.cfg.autoHide || tuck.cfg.collapseOnAppSwitch)
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.setSetting("autoHideGrace", !tuck.cfg.autoHideGrace)
+      }
+
+      Toggle {
+        width: parent.width
+        label: tuck.strings.t("settings.keepOpenOnExternal")
+        description: tuck.strings.t("settings.keepOpenOnExternal.desc")
+        checked: tuck.cfg.keepOpenOnExternal
+        enabled: tuck.cfg.openOn === "click"
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.setSetting("keepOpenOnExternal", !tuck.cfg.keepOpenOnExternal)
+      }
+
+      Toggle {
+        width: parent.width
         label: tuck.strings.t("settings.startOpen")
         description: tuck.strings.t("settings.startOpen.desc")
         checked: tuck.cfg.startOpen
@@ -167,6 +212,33 @@ PopupCard {
       }
 
       LabeledRow {
+        label: tuck.strings.t("settings.arrowEmoji")
+        TextField {
+          id: emojiField
+          width: Style.space(64)
+          horizontalAlignment: TextInput.AlignHCenter
+          placeholderText: tuck.strings.t("settings.arrowEmoji.none")
+          text: tuck.cfg.arrowEmoji
+          // Only the last character typed is kept; emptied, the arrow is back.
+          onTextEdited: {
+            var emoji = Model.lastCharacter(text.trim())
+            tuck.setSetting("arrowEmoji", emoji)
+            text = Qt.binding(function() { return tuck.cfg.arrowEmoji })
+          }
+        }
+      }
+
+      Toggle {
+        width: parent.width
+        label: tuck.strings.t("settings.fadeEmojiWhenOpen")
+        description: tuck.strings.t("settings.fadeEmojiWhenOpen.desc")
+        checked: tuck.cfg.fadeEmojiWhenOpen
+        enabled: tuck.cfg.arrowEmoji !== ""
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.setSetting("fadeEmojiWhenOpen", !tuck.cfg.fadeEmojiWhenOpen)
+      }
+
+      LabeledRow {
         label: tuck.strings.t("settings.openToward")
         ButtonGroup {
           options: [
@@ -176,6 +248,27 @@ PopupCard {
           ]
           value: tuck.cfg.openToward
           onChanged: function(v) { tuck.setSetting("openToward", v) }
+        }
+      }
+
+      Toggle {
+        width: parent.width
+        label: tuck.strings.t("settings.showDivider")
+        description: tuck.strings.t("settings.showDivider.desc")
+        checked: tuck.cfg.showDivider
+        onClicked: tuck.setSetting("showDivider", !tuck.cfg.showDivider)
+      }
+
+      LabeledRow {
+        label: tuck.strings.t("settings.iconSpacing")
+        ButtonGroup {
+          options: [
+            { value: "default", label: tuck.strings.t("settings.iconSpacing.default") },
+            { value: "compact", label: tuck.strings.t("settings.iconSpacing.compact") },
+            { value: "tight", label: tuck.strings.t("settings.iconSpacing.tight") }
+          ]
+          value: tuck.cfg.iconSpacing
+          onChanged: function(v) { tuck.setSetting("iconSpacing", v) }
         }
       }
 
@@ -211,8 +304,51 @@ PopupCard {
         onClicked: tuck.setSetting("animate", !tuck.cfg.animate)
       }
 
-      // ------------------------------------------------- tucked widgets
-      PanelSectionHeader { text: tuck.strings.t("settings.tucked") }
+      // ------------------------------------------------------ placement
+      PanelSectionHeader { text: tuck.strings.t("settings.placement") }
+
+      Toggle {
+        width: parent.width
+        label: tuck.strings.t("settings.alwaysHidden")
+        description: tuck.strings.t("settings.alwaysHidden.desc")
+        checked: tuck.cfg.alwaysHidden
+        onClicked: tuck.setSetting("alwaysHidden", !tuck.cfg.alwaysHidden)
+      }
+
+      PlainText {
+        text: tuck.strings.t("settings.appIcons")
+        font.bold: true
+      }
+
+      PlainText {
+        width: parent.width
+        text: tuck.strings.t(tuck.trayConflict ? "settings.appIcons.inTray"
+          : settingsPopup.iconRows.length === 0 ? "settings.noAppIcons" : "settings.appIcons.note")
+        opacity: 0.7
+      }
+
+      Repeater {
+        model: settingsPopup.iconRows
+        LabeledRow {
+          required property var modelData
+          label: modelData.label
+          ButtonGroup {
+            options: settingsPopup.placeOptions(["shown", "tucked", "hidden"], modelData.id)
+            value: modelData.place
+            enabled: !tuck.moving
+            opacity: enabled ? 1 : 0.5
+            onChanged: function(v) {
+              var place = AppIconModel.placeChange(modelData.place, v)
+              if (place !== null) tuck.setIconPlace(modelData.key, place)
+            }
+          }
+        }
+      }
+
+      PlainText {
+        text: tuck.strings.t("settings.tucked")
+        font.bold: true
+      }
 
       PlainText {
         visible: tuck.tuckedIds.length === 0
@@ -226,12 +362,27 @@ PopupCard {
         LabeledRow {
           required property string modelData
           label: Model.prettyName(modelData)
-          Button {
-            text: tuck.strings.t("settings.untuck")
-            tooltipText: modelData
-            enabled: !settingsPopup.untucker.running
-            opacity: enabled ? 1 : 0.5
-            onClicked: settingsPopup.untuck([modelData])
+          Row {
+            spacing: Style.space(8)
+            ButtonGroup {
+              id: widgetPlaces
+              visible: tuck.cfg.alwaysHidden
+              options: settingsPopup.placeOptions(["tucked", "hidden"])
+              value: tuck.split.hidden.indexOf(modelData) !== -1 ? "hidden" : "tucked"
+              enabled: !tuck.moving
+              opacity: enabled ? 1 : 0.5
+              onChanged: function(v) {
+                var place = AppIconModel.placeChange(widgetPlaces.value, v)
+                if (place !== null) tuck.setWidgetPlace(modelData, place)
+              }
+            }
+            Button {
+              text: tuck.strings.t("settings.untuck")
+              tooltipText: modelData
+              enabled: !tuck.moving
+              opacity: enabled ? 1 : 0.5
+              onClicked: settingsPopup.untuck([modelData])
+            }
           }
         }
       }
@@ -240,7 +391,7 @@ PopupCard {
         visible: tuck.tuckedIds.length > 1
         text: tuck.strings.t("settings.untuckAll")
         bordered: true
-        enabled: !settingsPopup.untucker.running
+        enabled: !tuck.moving
         opacity: enabled ? 1 : 0.5
         onClicked: settingsPopup.untuck(tuck.tuckedIds.slice())
       }
