@@ -30,7 +30,7 @@ for (const key of Object.keys(defaults)) assert.ok(readme.includes("| `" + key +
 assert.ok(readme.includes("- **" + manifest.version + ":**"), "README changelog is missing " + manifest.version)
 
 // Every string the code asks for exists, and every string is used.
-const code = read("Tuck.qml") + read("TuckSettings.qml") + read("TuckModel.js")
+const code = read("Tuck.qml") + read("TuckSettings.qml") + read("TuckModel.js") + read("AppIconModel.js")
 const used = new Set(code.match(/"(?:tooltip|settings)\.[A-Za-z.]*[A-Za-z]"/g).map(s => s.slice(1, -1)))
 for (const style of m.ICON_STYLES) used.add("settings.iconStyle." + style)
 assert.deepStrictEqual([...used].filter(k => !(k in en)), [], "missing from en.json")

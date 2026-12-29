@@ -1,0 +1,123 @@
+.pragma library
+
+// Pure helpers for app tray icons, kept free of QML so tests can run them in node.
+
+var SPACING_SCALES = { compact: 0.85, tight: 0.7 }
+
+function withoutDigits(value) {
+  return String(value || "").replace(/[0-9]/g, "").trim()
+}
+
+// Some apps pick a new id on each launch, differing only in digits.
+function iconKey(item) {
+  return withoutDigits(item && item.id) || withoutDigits(item && item.title)
+}
+
+// An item without a key has no saved place.
+function placeOf(key, appIcons) {
+  var place = key && appIcons ? appIcons[key] : undefined
+  return place === "shown" || place === "hidden" ? place : "tucked"
+}
+
+// Adapted from Omarchy's plugins/bar/widgets/TrayModel.js (MIT).
+function text(value) {
+  return String(value || "").toLowerCase()
+}
+
+function itemNamed(item, name) {
+  if (!item) return false
+  return text(item.id).indexOf(name) !== -1
+    || text(item.title).indexOf(name) !== -1
+    || text(item.tooltipTitle).indexOf(name) !== -1
+}
+
+function entryId(entry) {
+  if (typeof entry === "string") return entry
+  if (entry && typeof entry === "object") {
+    var id = entry.id
+    if (id !== undefined && id !== null && String(id) !== "") return String(id)
+  }
+  return ""
+}
+
+function layoutHasWidget(layout, id) {
+  var sections = ["left", "centerBegin", "center", "centerEnd", "right", "tray"]
+  for (var s = 0; s < sections.length; s++) {
+    var entries = layout && layout[sections[s]]
+    if (!Array.isArray(entries)) continue
+    for (var i = 0; i < entries.length; i++) {
+      if (entryId(entries[i]) === id) return true
+    }
+  }
+  return false
+}
+
+// A bar widget that stands in for an app's tray item takes its place.
+var widgetsForTrayItems = [
+  { widget: "omarchy.dropbox", item: "dropbox" },
+  { widget: "superwhisper.panel", item: "superwhisper" }
+]
+
+// LocalSend's item shows no state and does nothing Share > Receive doesn't.
+function ownedByOmarchy(item, layout) {
+  if (itemNamed(item, "localsend")) return true
+  for (var i = 0; i < widgetsForTrayItems.length; i++) {
+    var owner = widgetsForTrayItems[i]
+    if (itemNamed(item, owner.item) && layoutHasWidget(layout, owner.widget)) return true
+  }
+  return false
+}
+
+function visibleItems(items, layout, statusPassive) {
+  var visible = []
+  for (var i = 0; items && i < items.length; i++) {
+    var item = items[i]
+    if (item && item.status !== statusPassive && !ownedByOmarchy(item, layout)) visible.push(item)
+  }
+  return visible
+}
+
+// With the always-hidden section off, hidden icons behave as tucked.
+function byPlace(items, appIcons, alwaysHidden) {
+  var places = { shown: [], tucked: [], hidden: [] }
+  for (var i = 0; items && i < items.length; i++) {
+    var place = placeOf(iconKey(items[i]), appIcons)
+    if (place === "hidden" && !alwaysHidden) place = "tucked"
+    places[place].push(items[i])
+  }
+  return places
+}
+
+// A copy of `appIcons` with `key` moved. Tucked is the default, so isn't stored.
+function withPlace(appIcons, key, place) {
+  if (!key) return appIcons
+  var places = {}
+  for (var other in appIcons) places[other] = appIcons[other]
+  if (place === "tucked") delete places[key]
+  else places[key] = place
+  return places
+}
+
+// App-supplied text on one line, without control characters. Not escaped: it is
+// only ever drawn as plain text.
+function plainText(value, max) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
+    .replace(/ {2,}/g, " ")
+    .trim()
+    .slice(0, max === undefined ? 200 : max)
+}
+
+// Length an app icon takes along the bar, never crowding the icon itself.
+function iconExtent(spacing, slot, iconSize) {
+  var scale = SPACING_SCALES[spacing]
+  return scale ? Math.max(iconSize + 2, Math.round(slot * scale)) : slot
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
+    byPlace: byPlace, withPlace: withPlace, plainText: plainText, iconExtent: iconExtent
+  }
+}

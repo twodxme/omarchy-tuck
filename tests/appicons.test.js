@@ -1,0 +1,46 @@
+const assert = require("assert")
+const a = require("./load")("AppIconModel.js")
+
+// Keys: the id without digits, else the title the same way.
+assert.strictEqual(a.iconKey({ id: "chrome_status_icon_12", title: "x" }), "chrome_status_icon_")
+assert.strictEqual(a.iconKey({ id: "123", title: "Discord 2" }), "Discord")
+assert.strictEqual(a.iconKey({ id: "", title: "" }), "")
+assert.strictEqual(a.iconKey({}), "")
+
+// Places.
+assert.strictEqual(a.placeOf("", { "": "shown" }), "tucked")
+assert.strictEqual(a.placeOf("k", { k: "hidden" }), "hidden")
+assert.strictEqual(a.placeOf("k", {}), "tucked")
+const it = (id, extra) => Object.assign({ id, title: "", status: 1 }, extra)
+const twins = [it("chrome_status_icon_1"), it("chrome_status_icon_2")]
+const sorted = a.byPlace(twins, { chrome_status_icon_: "shown" }, true)
+assert.strictEqual(sorted.shown.length, 2)
+assert.deepStrictEqual(a.byPlace([it("x")], { x: "hidden" }, false).tucked.length, 1)
+assert.strictEqual(a.byPlace([it("x")], { x: "hidden" }, true).hidden.length, 1)
+assert.strictEqual(a.byPlace([it(""), it("7")], {}, true).tucked.length, 2)
+assert.deepStrictEqual(a.withPlace({ k: "shown" }, "k", "tucked"), {})
+assert.deepStrictEqual(a.withPlace({}, "", "shown"), {})
+const places = { k: "shown" }
+assert.deepStrictEqual(a.withPlace(places, "j", "hidden"), { k: "shown", j: "hidden" })
+assert.deepStrictEqual(places, { k: "shown" })
+
+// What Omarchy's tray leaves out, so does Tuck.
+assert.strictEqual(a.visibleItems([it("p", { status: 0 }), it("localsend_77"), it("ok")], {}, 0).length, 1)
+assert.strictEqual(a.ownedByOmarchy(it("dropbox"), { right: [{ id: "omarchy.dropbox" }] }), true)
+assert.strictEqual(a.ownedByOmarchy(it("dropbox"), { right: [] }), false)
+assert.strictEqual(a.ownedByOmarchy(it("x", { tooltipTitle: "Superwhisper" }), { tray: ["superwhisper.panel"] }), true)
+
+// App-supplied text.
+assert.strictEqual(a.plainText("  <b>Hi</b>\n\tthere\u0007 "), "<b>Hi</b> there")
+assert.strictEqual(a.plainText("a \u0007 b\u0085c"), "a bc")
+assert.strictEqual(a.plainText(undefined), "")
+assert.strictEqual(a.plainText("x".repeat(300)).length, 200)
+assert.strictEqual(a.plainText("abcdef", 3), "abc")
+
+// Spacing.
+assert.strictEqual(a.iconExtent("default", 30, 16), 30)
+assert.strictEqual(a.iconExtent("compact", 30, 16), 26)
+assert.strictEqual(a.iconExtent("tight", 30, 16), 21)
+assert.strictEqual(a.iconExtent("tight", 18, 16), 18)
+
+console.log("app icon tests: ok")
