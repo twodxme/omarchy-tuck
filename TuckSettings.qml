@@ -35,10 +35,11 @@ PopupCard {
 
   // One row per app icon key, with its place.
   readonly property var iconRows: AppIconModel.placementRows(tuck.appIconList, tuck.cfg.appIcons, tuck.cfg.alwaysHidden)
-  // ButtonGroup options for `places`; always hidden only with that section on.
-  function placeOptions(places) {
+  // ButtonGroup options for `places`; always hidden only with that section
+  // on. `tip`, if any, is each option's tooltip (an app icon's full id).
+  function placeOptions(places, tip) {
     return places.filter(function(p) { return p !== "hidden" || tuck.cfg.alwaysHidden })
-      .map(function(p) { return { value: p, label: tuck.strings.t("settings.place." + p) } })
+      .map(function(p) { return { value: p, label: tuck.strings.t("settings.place." + p), tooltip: tip || "" } })
   }
 
   // PopupCard closes on an outside click through owner.close(). The owner is
@@ -332,7 +333,7 @@ PopupCard {
           required property var modelData
           label: modelData.label
           ButtonGroup {
-            options: settingsPopup.placeOptions(["shown", "tucked", "hidden"])
+            options: settingsPopup.placeOptions(["shown", "tucked", "hidden"], modelData.id)
             value: modelData.place
             onChanged: function(v) { tuck.setIconPlace(modelData.key, v) }
           }

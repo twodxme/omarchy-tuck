@@ -81,15 +81,24 @@ assert.strictEqual(a.menuRowHidden(true, 2, entry("", { isSeparator: true }), "x
 assert.strictEqual(a.menuRowHidden(false, 0, entry("", { isSeparator: true }), "x"), false)
 assert.strictEqual(a.menuRowHidden(true, 0, null, "x"), false)
 
-// The settings popup's rows: one per key, in the tray's order, labelled as
-// plain text; an icon without a key can't be placed, so has no row.
+// Labels come from the id (titles are often changing status text), digits
+// gone, underscores as spaces, first letter capitalized; the title only
+// when the id gives nothing.
+assert.strictEqual(a.iconLabel(it("tailscale", { title: "Connected to x" })), "Tailscale")
+assert.strictEqual(a.iconLabel(it("chrome_status_icon_12")), "Chrome status icon")
+assert.strictEqual(a.iconLabel(it("", { title: "Discord 2" })), "Discord 2")
+assert.strictEqual(a.iconLabel(it("42", { title: "<b>X</b>\ny" })), "<b>X</b> y")
+assert.strictEqual(a.iconLabel(it("", { title: "" })), "")
+
+// The settings popup's rows: one per key, in the tray's order, with the
+// full id for a tooltip; an icon without a key can't be placed, so has no row.
 assert.deepStrictEqual(a.placementRows([
-  it("tailscale", { title: "Tailscale" }), it("tailscale", { title: "Tailscale" }),
-  it("nm-applet", { title: "<b>Net</b>\nwork" }), it("", { title: "" }), it("steam_4")
+  it("tailscale", { title: "Connected to x" }), it("tailscale", { title: "Connected to x" }),
+  it("nm-applet", { title: "Network" }), it("", { title: "" }), it("steam_4")
 ], { "nm-applet": "shown", steam_: "hidden" }, false), [
-  { key: "tailscale", label: "Tailscale", place: "tucked" },
-  { key: "nm-applet", label: "<b>Net</b> work", place: "shown" },
-  { key: "steam_", label: "steam_4", place: "tucked" }
+  { key: "tailscale", id: "tailscale", label: "Tailscale", place: "tucked" },
+  { key: "nm-applet", id: "nm-applet", label: "Nm-applet", place: "shown" },
+  { key: "steam_", id: "steam_4", label: "Steam", place: "tucked" }
 ])
 assert.strictEqual(a.placementRows([it("steam_4")], { steam_: "hidden" }, true)[0].place, "hidden")
 assert.deepStrictEqual(a.placementRows(null, {}, true), [])

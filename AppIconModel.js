@@ -90,7 +90,16 @@ function byPlace(items, appIcons, alwaysHidden) {
   return places
 }
 
-// The settings popup's placement rows, { key, label, place }: one per key, in
+// A name for an icon in settings, from its id: titles are often status text
+// that changes. Digits go, underscores become spaces, the first letter is
+// capitalized; the title only when the id gives nothing.
+function iconLabel(item) {
+  var name = plainText(withoutDigits(item && item.id).replace(/_/g, " "))
+  if (!name) return plainText(item && item.title)
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+// The settings popup's placement rows, { key, id, label, place }: one per key, in
 // the items' order. Items sharing a key share a row; one without a key has
 // no saved place, so no row.
 function placementRows(items, appIcons, alwaysHidden) {
@@ -100,7 +109,7 @@ function placementRows(items, appIcons, alwaysHidden) {
     var key = iconKey(items[i])
     if (!key || seen[key]) continue
     seen[key] = true
-    rows.push({ key: key, label: plainText(items[i].title || items[i].id), place: placeNow(key, appIcons, alwaysHidden) })
+    rows.push({ key: key, id: plainText(items[i].id), label: iconLabel(items[i]), place: placeNow(key, appIcons, alwaysHidden) })
   }
   return rows
 }
@@ -188,7 +197,7 @@ function menuRowHidden(atRoot, index, entry, itemTitle) {
 if (typeof module !== "undefined") {
   module.exports = {
     iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
-    byPlace: byPlace, placementRows: placementRows, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
+    byPlace: byPlace, placementRows: placementRows, iconLabel: iconLabel, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
     clickAction: clickAction, listed: listed, placeShows: placeShows, menuRowHidden: menuRowHidden
   }
 }
