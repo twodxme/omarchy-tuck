@@ -574,14 +574,15 @@ BarWidget {
     onHoveredChanged: root.pointerInside = hovered
   }
 
-  // The settings popup hangs off the arrow, so the arrow stays while it's open.
-  // What Tuck holds: tucked, and always hidden. Counted from the layout, so
-  // it is right before the section has been measured.
+  // What Tuck holds: tucked, and always hidden. The total comes from the
+  // layout, so it is right from the start; which widgets are always hidden
+  // needs the measured section, and until then they count as tucked.
   readonly property int hiddenWidgetCount: split.hidden.length
   readonly property int tuckedCount: Model.countShown(sectionCount - hiddenWidgetCount, appItems.tucked.length)
   readonly property int hiddenCount: hiddenWidgetCount + appItems.hidden.length
   readonly property bool hasContent: Model.hasHiddenContent(tuckedCount, hiddenCount)
-  // "Hide when empty" takes the arrow away; shown app icons stay.
+  // "Hide when empty" takes the arrow away; shown app icons stay. The settings
+  // popup hangs off the arrow, so the arrow stays while it's open.
   readonly property bool arrowHidden: Model.arrowHidden(cfg, hasContent, open, settingsOpen)
   readonly property var dividers: Model.dividers(cfg, mode, open, content.tuckedLength, hiddenCount)
   readonly property color lineColor: bar ? bar.barForeground : Commons.Color.foreground
@@ -692,10 +693,9 @@ BarWidget {
           y: root.vertical ? content.hiddenIconsAt : 0
         }
 
-        // The dashed line at the split, `tuckedLength` from the near end.
+        // The dashed line at the split.
         DividerLine {
-          readonly property real at: Math.round((root.towardEnd ? content.tuckedLength
-            : content.stripLength - content.tuckedLength) - 0.5)
+          readonly property real at: Model.splitLinePosition(root.towardEnd, content.stripLength, content.tuckedLength)
           visible: root.dividers.dashed
           dashed: true
           vertical: root.vertical

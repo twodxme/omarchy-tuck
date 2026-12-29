@@ -441,4 +441,13 @@ assert.deepStrictEqual(m.dividers(m.resolve({ alwaysHidden: true, showDivider: f
 // nothing tucked: the dashed line sits beside the arrow, so the solid one gives way
 assert.deepStrictEqual(m.dividers(split, "all", true, 0, 2), { solid: false, dashed: true })
 
+// appearance: the dashed line stays inside the strip, so the clip never cuts it
+assert.strictEqual(m.splitLinePosition(true, 138, 92), 92)
+assert.strictEqual(m.splitLinePosition(false, 138, 92), 45)     // the mirror image
+assert.strictEqual(m.splitLinePosition(true, 138, 0), 0)
+assert.strictEqual(m.splitLinePosition(false, 138, 0), 137)
+assert.strictEqual(m.splitLinePosition(true, 138, 138), 137)
+assert.strictEqual(m.splitLinePosition(false, 138, 138), 0)
+assert.strictEqual(m.splitLinePosition(false, 0, 0), 0)
+
 console.log("model tests: ok")

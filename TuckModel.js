@@ -176,6 +176,13 @@ function dividers(cfg, mode, open, tuckedLength, hiddenCount) {
   return { solid: open && cfg.showDivider && !(dashed && tuckedLength <= 0), dashed: dashed }
 }
 
+// Where the 1 px dashed line sits in the strip: just past the tucked part,
+// counted from the near end, and always inside the strip, which is clipped.
+function splitLinePosition(towardEnd, stripLength, tuckedLength) {
+  var at = Math.round(towardEnd ? tuckedLength : stripLength - tuckedLength - 1)
+  return Math.max(0, Math.min(at, stripLength - 1))
+}
+
 // How far the strip shows past the arrow, along the bar: nothing collapsed,
 // the tucked part open, all of it in "all". A drag or a tucked widget's panel
 // (holdOpen) lifts a collapsed Tuck to the tucked part, never further.
@@ -578,7 +585,7 @@ if (typeof module !== "undefined") {
     ICON_SPACINGS: ICON_SPACINGS, lastCharacter: lastCharacter,
     resolve: resolve, withSetting: withSetting,
     arrowText: arrowText, arrowOpacity: arrowOpacity, countShown: countShown,
-    hasHiddenContent: hasHiddenContent, arrowHidden: arrowHidden, dividers: dividers,
+    hasHiddenContent: hasHiddenContent, arrowHidden: arrowHidden, dividers: dividers, splitLinePosition: splitLinePosition,
     opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
     shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     nextMethod: nextMethod, autoHideDue: autoHideDue, appSwitchCloses: appSwitchCloses,
