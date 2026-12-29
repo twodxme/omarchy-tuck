@@ -186,7 +186,13 @@ BarWidget {
   readonly property bool appMenuFits: !!appMenuAnchor
     && AppIconModel.listed(SystemTray.items.values, appMenuItem)
     && AppIconModel.placeShows(appMenuAnchor.place, mode, holdOpen)
-  onAppMenuFitsChanged: if (!appMenuFits) closeAppMenu()
+  onAppMenuFitsChanged: {
+    if (appMenuFits) return
+    // An app that quit takes its menu entries with it: drop the submenu
+    // openers now rather than after the fade.
+    if (!AppIconModel.listed(SystemTray.items.values, appMenuItem)) appMenu.reset()
+    closeAppMenu()
+  }
 
   // Apply "start open" once, when the bar first delivers settings, so later
   // edits never reopen it. The host sets `bar` just before them (and drops the

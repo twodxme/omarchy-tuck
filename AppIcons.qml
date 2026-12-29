@@ -40,7 +40,9 @@ Item {
   }
 
   Repeater {
-    model: row.items
+    // Diffed by item, so a change elsewhere in the tray keeps these cells
+    // (and an open menu's anchor, and a hovered tooltip) in place.
+    model: ScriptModel { values: row.items || [] }
 
     delegate: Item {
       id: cell
