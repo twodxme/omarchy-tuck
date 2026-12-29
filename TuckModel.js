@@ -56,9 +56,10 @@ function iconPlaces(value) {
 }
 
 // Code points that belong to the character before them: the zero-width joiner,
-// emoji presentation, keycap, skin tones and combining accents.
+// text and emoji presentation, keycap, skin tones, flag tags and combining accents.
 function extendsCluster(code) {
-  return code === 0x200D || code === 0xFE0F || code === 0x20E3
+  return code === 0x200D || code === 0xFE0E || code === 0xFE0F || code === 0x20E3
+    || (code >= 0xE0020 && code <= 0xE007F)
     || (code >= 0x1F3FB && code <= 0x1F3FF) || (code >= 0x0300 && code <= 0x036F)
 }
 
@@ -114,7 +115,7 @@ function resolve(settings) {
     autoHideGrace: flag(s.autoHideGrace, true),
     collapseOnAppSwitch: flag(s.collapseOnAppSwitch, true),
     keepOpenOnExternal: flag(s.keepOpenOnExternal, false),
-    arrowEmoji: typeof s.arrowEmoji === "string" ? lastCharacter(s.arrowEmoji) : "",
+    arrowEmoji: typeof s.arrowEmoji === "string" ? lastCharacter(s.arrowEmoji.trim()) : "",
     fadeEmojiWhenOpen: flag(s.fadeEmojiWhenOpen, true),
     showDivider: flag(s.showDivider, true),
     iconSpacing: oneOf(s.iconSpacing, ICON_SPACINGS, "default")

@@ -46,6 +46,13 @@ assert.strictEqual(m.lastCharacter("1️⃣"), "1️⃣")
 assert.strictEqual(m.lastCharacter("❤️"), "❤️")
 assert.strictEqual(m.lastCharacter(""), "")
 assert.strictEqual(m.resolve({ arrowEmoji: "ab🙂" }).arrowEmoji, "🙂")
+// tag sequences (the England flag) and text presentation stay whole
+const england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"
+assert.strictEqual(m.lastCharacter("a" + england), england)
+assert.strictEqual(m.lastCharacter("a\u2764\uFE0E"), "\u2764\uFE0E")
+// spaces around it aren't the character
+assert.strictEqual(m.resolve({ arrowEmoji: " " }).arrowEmoji, "")
+assert.strictEqual(m.resolve({ arrowEmoji: "🦊 " }).arrowEmoji, "🦊")
 
 // direction
 assert.strictEqual(m.opensTowardEnd("auto", "end"), false)
