@@ -2,11 +2,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "TuckModel.js" as Model
+import "AppIconModel.js" as AppIconModel
 
 // Tuck: a divider that collapses the widgets behind it.
 //
@@ -141,6 +143,50 @@ BarWidget {
 
   readonly property var tuckedIds: Model.tuckedIds(bar ? bar.layoutConfig : null)
   readonly property bool trayConflict: Model.hasStockTray(bar ? bar.layoutConfig : null)
+
+  // ---------------------------------------------------------------- app icons
+
+  // The apps' tray items by place, { shown, tucked, hidden }. None while
+  // Omarchy's tray is on the bar, so no icon shows twice.
+  readonly property var appItems: trayConflict
+    ? { shown: [], tucked: [], hidden: [] }
+    : AppIconModel.byPlace(
+        AppIconModel.visibleItems(SystemTray.items.values, bar ? bar.layoutConfig : null, Status.Passive),
+        cfg.appIcons, cfg.alwaysHidden)
+  readonly property real appIconExtent: AppIconModel.iconExtent(cfg.iconSpacing, Style.bar.iconSlot, Style.bar.iconSize)
+
+  // The open app menu's item and the icon it hangs from. appMenuOpen (in
+  // "held" above) keeps Tuck in whatever mode it was in, without opening it.
+  property var appMenuItem: null
+  property Item appMenuAnchor: null
+  function openAppMenu(item, anchorItem, mouseEvent) {
+    if (!item || !anchorItem) return
+    // The icon's tooltip would sit over the menu.
+    if (bar) bar.hideTooltip(anchorItem)
+    if (!item.menu) {
+      // No menu of its own to draw: the app shows one itself.
+      var window = anchorItem.QsWindow.window
+      if (!window) return
+      var point = window.contentItem.mapFromItem(anchorItem, mouseEvent.x, mouseEvent.y)
+      item.display(window, point.x, point.y)
+      return
+    }
+    // Reset before switching items: the root opener follows the item's menu,
+    // and a submenu's opener must not outlive the entry it shows.
+    appMenu.reset()
+    appMenuItem = item
+    appMenuAnchor = anchorItem
+    appMenuOpen = true
+  }
+  function closeAppMenu() { appMenuOpen = false }
+  // Once the menu has faded out, it lets go of its item.
+  function appMenuFaded() { if (!appMenuOpen) { appMenuItem = null; appMenuAnchor = null } }
+  // The menu closes when its app quits, its icon goes, or the icon's place
+  // goes out of view.
+  readonly property bool appMenuFits: !!appMenuAnchor
+    && AppIconModel.listed(SystemTray.items.values, appMenuItem)
+    && AppIconModel.placeShows(appMenuAnchor.place, mode, holdOpen)
+  onAppMenuFitsChanged: if (!appMenuFits) closeAppMenu()
 
   // Apply "start open" once, when the bar first delivers settings, so later
   // edits never reopen it. The host sets `bar` just before them (and drops the
@@ -464,7 +510,7 @@ BarWidget {
   Timer {
     interval: 450
     running: root.cfg.openOn === "hover" && root.expanded && root.pointerVisited
-      && !root.pointerInside && !root.holdOpen && !root.settingsOpen
+      && !root.pointerInside && !root.holdOpen && !root.settingsOpen && !root.appMenuOpen
     onTriggered: root.collapse()
   }
 
@@ -495,7 +541,8 @@ BarWidget {
   }
 
   // The settings popup hangs off the arrow, so the arrow stays while it's open.
-  visible: !(cfg.hideWhenEmpty && sectionCount === 0 && !open && !settingsOpen)
+  readonly property int appIconCount: appItems.shown.length + appItems.tucked.length + appItems.hidden.length
+  visible: !(cfg.hideWhenEmpty && sectionCount === 0 && appIconCount === 0 && !open && !settingsOpen)
   clip: false
   implicitWidth: vertical ? barSize : content.implicitWidth
   implicitHeight: vertical ? content.implicitHeight : barSize
@@ -505,15 +552,14 @@ BarWidget {
     id: content
     anchors.fill: parent
 
-    function along(item) { return root.vertical ? item.implicitHeight : item.implicitWidth }
-
     readonly property real chevronAlong: root.vertical ? chevron.implicitHeight : chevron.implicitWidth
     // The strip, near end to far:
     // [tucked icons][tucked widgets | hidden widgets][hidden icons],
     // laid out from the bar's start, so mirrored when it opens toward the start.
-    readonly property real tuckedIconsLength: along(tuckedIcons)
+    readonly property real shownIconsLength: shownIcons.length
+    readonly property real tuckedIconsLength: tuckedIcons.length
     readonly property real sectionLength: root.sectionExtent
-    readonly property real hiddenIconsLength: along(hiddenIcons)
+    readonly property real hiddenIconsLength: hiddenIcons.length
     readonly property real stripLength: tuckedIconsLength + sectionLength + hiddenIconsLength
     // From the near end through the split.
     readonly property real tuckedLength: tuckedIconsLength + Math.min(sectionLength, root.split.tuckedLength)
@@ -522,7 +568,7 @@ BarWidget {
     readonly property real sectionInStrip: offsets.sectionAt
     readonly property real hiddenIconsAt: offsets.hiddenIconsAt
 
-    readonly property var geometry: Model.revealGeometry(root.towardEnd, chevronAlong, root.revealLength, stripLength)
+    readonly property var geometry: Model.revealGeometry(root.towardEnd, chevronAlong, root.revealLength, stripLength, shownIconsLength)
     readonly property var sectionShown: {
       var g = geometry
       var span = Model.shownSpan(g.clipAt, root.revealLength, g.clipAt + g.stripAt + sectionInStrip, sectionLength)
@@ -532,8 +578,19 @@ BarWidget {
         : { x: span.start, y: 0, width: span.length, height: root.barSize }
     }
 
-    implicitWidth: root.vertical ? root.barSize : chevronAlong + root.revealLength
-    implicitHeight: root.vertical ? chevronAlong + root.revealLength : root.barSize
+    implicitWidth: root.vertical ? root.barSize : shownIconsLength + chevronAlong + root.revealLength
+    implicitHeight: root.vertical ? shownIconsLength + chevronAlong + root.revealLength : root.barSize
+
+    // Shown app icons, beside the arrow and outside the clip: always on screen.
+    AppIcons {
+      id: shownIcons
+      tuck: root
+      place: "shown"
+      items: root.appItems.shown
+      extent: root.appIconExtent
+      x: root.vertical ? 0 : content.geometry.shownAt
+      y: root.vertical ? content.geometry.shownAt : 0
+    }
 
     Item {
       id: sectionClip
@@ -550,13 +607,15 @@ BarWidget {
         width: root.vertical ? root.barSize : content.stripLength
         height: root.vertical ? content.stripLength : root.barSize
 
-        // App icons tucked behind the arrow (Task 7 fills it).
-        Item {
+        // App icons tucked behind the arrow.
+        AppIcons {
           id: tuckedIcons
+          tuck: root
+          place: "tucked"
+          items: root.appItems.tucked
+          extent: root.appIconExtent
           x: root.vertical ? 0 : content.tuckedIconsAt
           y: root.vertical ? content.tuckedIconsAt : 0
-          implicitWidth: 0
-          implicitHeight: 0
         }
 
         // The bar parents the tray section's widget list in here.
@@ -577,13 +636,15 @@ BarWidget {
           Component.onDestruction: if (root && root.sectionHost === sectionArea) root.sectionHost = null
         }
 
-        // Always-hidden app icons, at the far end (Task 7 fills it).
-        Item {
+        // Always-hidden app icons, at the far end.
+        AppIcons {
           id: hiddenIcons
+          tuck: root
+          place: "hidden"
+          items: root.appItems.hidden
+          extent: root.appIconExtent
           x: root.vertical ? 0 : content.hiddenIconsAt
           y: root.vertical ? content.hiddenIconsAt : 0
-          implicitWidth: 0
-          implicitHeight: 0
         }
       }
     }
@@ -614,4 +675,13 @@ BarWidget {
   }
 
   Loader { id: settingsLoader }
+
+  AppIconMenu {
+    id: appMenu
+    tuck: root
+    item: root.appMenuItem
+    // The arrow stands in while the icon is gone and the card fades.
+    anchorItem: root.appMenuAnchor || chevron
+    open: root.appMenuOpen && !!root.appMenuItem
+  }
 }

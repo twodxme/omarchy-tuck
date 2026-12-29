@@ -150,7 +150,7 @@ for f in tests/*.test.js; do node "$f" || exit 1; done   # also checks that mani
 omarchy plugin validate .
 ```
 
-Changes to `shell.json` settings apply live. Changes to `Tuck.qml`, `TuckSettings.qml` or `TuckModel.js` need `omarchy restart shell`: the shell logs "reloading" on save but keeps the compiled component until it restarts.
+Changes to `shell.json` settings apply live. Changes to the `.qml` and `.js` files need `omarchy restart shell`: the shell logs "reloading" on save but keeps the compiled component until it restarts.
 
 ## Changes
 
@@ -161,4 +161,4 @@ Changes to `shell.json` settings apply live. Changes to `Tuck.qml`, `TuckSetting
 
 ## License
 
-MIT
+MIT. The app icons and their menus are adapted from Omarchy's `plugins/bar/widgets/Tray.qml` (MIT, © Basecamp/Omarchy contributors).

@@ -156,9 +156,12 @@ function revealTarget(mode, holdOpen, tuckedLength, fullLength) {
 // long. The strip's near end stays beside the arrow, so the clip shows it
 // from the arrow outward. Opening past the arrow, the arrow stays at the
 // start; opening before it, the arrow rides the clip's end.
-function revealGeometry(towardEnd, chevronLength, revealLength, stripLength) {
-  if (towardEnd) return { chevronAt: 0, clipAt: chevronLength, stripAt: 0 }
-  return { chevronAt: revealLength, clipAt: 0, stripAt: revealLength - stripLength }
+// The shown app icons (`shownLength`) sit on the arrow's other side, outside
+// the clip, so they show in every mode.
+function revealGeometry(towardEnd, chevronLength, revealLength, stripLength, shownLength) {
+  var shown = shownLength || 0
+  if (towardEnd) return { shownAt: 0, chevronAt: shown, clipAt: shown + chevronLength, stripAt: 0 }
+  return { shownAt: revealLength + chevronLength, chevronAt: revealLength, clipAt: 0, stripAt: revealLength - stripLength }
 }
 
 // The stretch of the section, `start` and `length` along the bar, that the

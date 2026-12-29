@@ -43,4 +43,42 @@ assert.strictEqual(a.iconExtent("compact", 30, 16), 26)
 assert.strictEqual(a.iconExtent("tight", 30, 16), 21)
 assert.strictEqual(a.iconExtent("tight", 18, 16), 18)
 
+// Clicks, as Omarchy's tray: left activates (or opens a menu-only item's menu),
+// right opens the menu, middle runs the secondary action.
+assert.strictEqual(a.clickAction("left", false), "activate")
+assert.strictEqual(a.clickAction("left", true), "menu")
+assert.strictEqual(a.clickAction("right", false), "menu")
+assert.strictEqual(a.clickAction("right", true), "menu")
+assert.strictEqual(a.clickAction("middle", false), "secondary")
+assert.strictEqual(a.clickAction("middle", true), "secondary")
+assert.strictEqual(a.clickAction("back", false), "")
+
+// A menu stays only while its item is still listed.
+const one = it("one"), two = it("two")
+assert.strictEqual(a.listed([one, two], two), true)
+assert.strictEqual(a.listed([one], two), false)
+assert.strictEqual(a.listed([one], null), false)
+assert.strictEqual(a.listed(null, one), false)
+
+// Whether an icon in a place is on screen in a mode.
+assert.strictEqual(a.placeShows("shown", "collapsed", false), true)
+assert.strictEqual(a.placeShows("tucked", "collapsed", false), false)
+assert.strictEqual(a.placeShows("tucked", "collapsed", true), true)
+assert.strictEqual(a.placeShows("tucked", "open", false), true)
+assert.strictEqual(a.placeShows("hidden", "open", true), false)
+assert.strictEqual(a.placeShows("hidden", "all", false), true)
+assert.strictEqual(a.placeShows("tucked", "all", false), true)
+
+// The root menu's first rows that only repeat the item: a submenu named
+// after it, and separators at the top. Inside a submenu every row is real.
+const entry = (text, extra) => Object.assign({ text, hasChildren: false, isSeparator: false }, extra)
+assert.strictEqual(a.menuRowHidden(true, 0, entry("Tailscale", { hasChildren: true }), "tailscale"), true)
+assert.strictEqual(a.menuRowHidden(true, 0, entry("Tailscale"), "Tailscale"), false)
+assert.strictEqual(a.menuRowHidden(true, 1, entry("Tailscale", { hasChildren: true }), "Tailscale"), false)
+assert.strictEqual(a.menuRowHidden(false, 0, entry("Tailscale", { hasChildren: true }), "Tailscale"), false)
+assert.strictEqual(a.menuRowHidden(true, 1, entry("", { isSeparator: true }), "x"), true)
+assert.strictEqual(a.menuRowHidden(true, 2, entry("", { isSeparator: true }), "x"), false)
+assert.strictEqual(a.menuRowHidden(false, 0, entry("", { isSeparator: true }), "x"), false)
+assert.strictEqual(a.menuRowHidden(true, 0, null, "x"), false)
+
 console.log("app icon tests: ok")

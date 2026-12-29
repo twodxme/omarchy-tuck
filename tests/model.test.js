@@ -86,12 +86,16 @@ assert.strictEqual(m.revealTarget("bogus", false, 60, 100), 0)
 
 // revealGeometry
 // opening past the arrow: arrow fixed at 0, strip's near end at the clip start
-assert.deepStrictEqual(m.revealGeometry(true, 20, 60, 100), { chevronAt: 0, clipAt: 20, stripAt: 0 })
-assert.deepStrictEqual(m.revealGeometry(true, 20, 0, 100), { chevronAt: 0, clipAt: 20, stripAt: 0 })
+assert.deepStrictEqual(m.revealGeometry(true, 20, 60, 100), { shownAt: 0, chevronAt: 0, clipAt: 20, stripAt: 0 })
+assert.deepStrictEqual(m.revealGeometry(true, 20, 0, 100), { shownAt: 0, chevronAt: 0, clipAt: 20, stripAt: 0 })
 // opening before it: the arrow rides the clip's end, the strip's near end sits at the clip end
-assert.deepStrictEqual(m.revealGeometry(false, 20, 60, 100), { chevronAt: 60, clipAt: 0, stripAt: -40 })
-assert.deepStrictEqual(m.revealGeometry(false, 20, 0, 100), { chevronAt: 0, clipAt: 0, stripAt: -100 })
-assert.deepStrictEqual(m.revealGeometry(false, 20, 100, 100), { chevronAt: 100, clipAt: 0, stripAt: 0 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 60, 100), { shownAt: 80, chevronAt: 60, clipAt: 0, stripAt: -40 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 0, 100), { shownAt: 20, chevronAt: 0, clipAt: 0, stripAt: -100 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 100, 100), { shownAt: 120, chevronAt: 100, clipAt: 0, stripAt: 0 })
+// Shown icons sit on the arrow's other side from the strip, always outside the clip.
+assert.deepStrictEqual(m.revealGeometry(true, 20, 60, 100, 30), { shownAt: 0, chevronAt: 30, clipAt: 50, stripAt: 0 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 60, 100, 30), { shownAt: 80, chevronAt: 60, clipAt: 0, stripAt: -40 })
+assert.deepStrictEqual(m.revealGeometry(false, 20, 0, 100, 30), { shownAt: 20, chevronAt: 0, clipAt: 0, stripAt: -100 })
 
 // withSetting keeps other keys, does not mutate
 const s = { id: "tim.tuck", autoHideSeconds: 5, autoHide: true }

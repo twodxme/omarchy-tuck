@@ -115,9 +115,44 @@ function iconExtent(spacing, slot, iconSize) {
   return scale ? Math.max(iconSize + 2, Math.round(slot * scale)) : slot
 }
 
+// What a click on an app icon does, as in Omarchy's tray: "activate", "menu",
+// "secondary", or "" for other buttons.
+function clickAction(button, onlyMenu) {
+  if (button === "left") return onlyMenu ? "menu" : "activate"
+  if (button === "right") return "menu"
+  if (button === "middle") return "secondary"
+  return ""
+}
+
+// Whether `item` is still among `items`: an app that quits leaves the list.
+function listed(items, item) {
+  if (!item || !items) return false
+  for (var i = 0; i < items.length; i++) if (items[i] === item) return true
+  return false
+}
+
+// Whether an icon in `place` is on screen in `mode`; `holdOpen` (a drag or a
+// tucked widget's panel) shows the tucked part of a collapsed Tuck.
+function placeShows(place, mode, holdOpen) {
+  if (place === "shown") return true
+  if (place === "hidden") return mode === "all"
+  return mode !== "collapsed" || !!holdOpen
+}
+
+// Adapted from Omarchy's plugins/bar/widgets/Tray.qml (MIT): rows of the root
+// menu that only repeat the item, a first submenu named after it and
+// separators at the top. Inside a submenu every row is real.
+function menuRowHidden(atRoot, index, entry, itemTitle) {
+  if (!atRoot || !entry) return false
+  var rootTitle = index === 0 && !!entry.hasChildren
+    && String(entry.text || "").toLowerCase() === String(itemTitle || "").toLowerCase()
+  return rootTitle || (!!entry.isSeparator && index <= 1)
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
-    byPlace: byPlace, withPlace: withPlace, plainText: plainText, iconExtent: iconExtent
+    byPlace: byPlace, withPlace: withPlace, plainText: plainText, iconExtent: iconExtent,
+    clickAction: clickAction, listed: listed, placeShows: placeShows, menuRowHidden: menuRowHidden
   }
 }
