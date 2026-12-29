@@ -33,7 +33,12 @@ BarWidget {
 
   // ------------------------------------------------------------------- state
 
-  property bool expanded: false
+  // One of Model.MODES: "all" also shows the always-hidden section.
+  property string mode: "collapsed"
+  readonly property bool expanded: mode !== "collapsed"
+  // Peek: what `press` found, for `release` to judge.
+  property bool peekCollapsedAtPress: false
+  property double peekPressedAt: 0
   property bool pointerInside: false
   // Hover mode. Opened by the hotkey or "start open", it waits for the pointer
   // to come and go before closing; closed under the pointer, it waits for the
@@ -71,7 +76,7 @@ BarWidget {
   onSettingsChanged: {
     if (startApplied || !settings || !settings.id) return
     startApplied = true
-    if (cfg.startOpen) expanded = true
+    if (cfg.startOpen) expand()
   }
 
   // ------------------------------------------- tray-section host contract
@@ -95,8 +100,11 @@ BarWidget {
 
   // ------------------------------------------------------------------ actions
 
-  function expand() { expanded = true }
-  function collapse() { expanded = false }
+  function expand() { if (mode === "collapsed") mode = "open" }
+  function collapse() { mode = "collapsed" }
+  // To open from either side, unlike expand, which leaves "all" alone.
+  function showOpen() { mode = "open" }
+  function expandAll() { mode = "all" }
   function showSettings() { settingsOpen = true }
   // For IPC: only the bar on the monitor you're looking at opens it.
   function showSettingsIfFocused() {
@@ -106,10 +114,19 @@ BarWidget {
   }
   function hideSettings() { settingsOpen = false }
 
-  function clickToggle() {
-    var method = Model.toggleMethod([root])
-    if (cfg.syncMonitors) broadcast(method)
-    else root[method]()
+  // Every monitor's instance of this widget.
+  function bars() { return bar ? bar.moduleWidgets(moduleName) : [root] }
+  // The method that does `action` on `widgets`, chosen once for all of them.
+  function methodFor(widgets, action) {
+    var modes = widgets.map(function(widget) { return widget ? widget.mode : "collapsed" })
+    var method = Model.nextMethod(modes, action, cfg.alwaysHidden)
+    return method === "expand" ? "showOpen" : method
+  }
+  function actEverywhere(action) { broadcast(methodFor(bars(), action)) }
+  // A click on the arrow: "toggle" or "all".
+  function act(action) {
+    if (cfg.syncMonitors) actEverywhere(action)
+    else root[methodFor([root], action)]()
   }
 
   // Click mode: close again after a while, but never under the pointer or
@@ -118,7 +135,7 @@ BarWidget {
     interval: root.cfg.autoHideSeconds * 1000
     running: root.cfg.openOn === "click" && root.cfg.autoHide && root.expanded
       && !root.pointerInside && !root.holdOpen && !root.settingsOpen
-    onTriggered: root.expanded = false
+    onTriggered: root.collapse()
   }
 
   // Hover mode: a short delay either way so passing the pointer over the bar
@@ -126,19 +143,31 @@ BarWidget {
   Timer {
     interval: 150
     running: root.cfg.openOn === "hover" && root.pointerInside && !root.expanded && !root.dismissed
-    onTriggered: root.expanded = true
+    onTriggered: root.expand()
   }
   Timer {
     interval: 450
     running: root.cfg.openOn === "hover" && root.expanded && root.pointerVisited
       && !root.pointerInside && !root.holdOpen && !root.settingsOpen
-    onTriggered: root.expanded = false
+    onTriggered: root.collapse()
   }
 
   ShellIpc {
     target: "tim.tuck"
     // One handler answers for every monitor's bar; relay to all of them.
-    function toggle(): void { root.broadcast(Model.toggleMethod(root.bar ? root.bar.moduleWidgets(root.moduleName) : [root])) }
+    function toggle(): void { root.actEverywhere("toggle") }
+    function all(): void { root.actEverywhere("all") }
+    // Peek, for a hold binding: press toggles at once, release closes again.
+    function press(): void {
+      root.peekCollapsedAtPress = !root.expanded
+      root.peekPressedAt = Date.now()
+      root.actEverywhere("toggle")
+    }
+    function release(): void {
+      var close = Model.peekReleaseCloses(root.peekCollapsedAtPress, Date.now() - root.peekPressedAt)
+      root.peekCollapsedAtPress = false
+      if (close) root.broadcast("collapse")
+    }
     function expand(): void { root.broadcast("expand") }
     function collapse(): void { root.broadcast("collapse") }
     function openSettings(): void { root.broadcast("showSettingsIfFocused") }
@@ -224,7 +253,7 @@ BarWidget {
           : "")
       onPressed: function(button) {
         if (button === Qt.RightButton) root.settingsOpen = !root.settingsOpen
-        else root.clickToggle()
+        else root.act(button === Qt.MiddleButton ? "all" : "toggle")
       }
     }
   }

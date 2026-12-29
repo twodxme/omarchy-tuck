@@ -87,11 +87,20 @@ for (const zero of [0, "0"]) {
 }
 assert.strictEqual(m.withSetting({ autoHideSeconds: 0 }, "tim.tuck", "animate", false).autoHideSeconds, 0)
 
-// toggleMethod: one answer for every bar, so they can't swap states
-assert.strictEqual(m.toggleMethod([{ expanded: false }, { expanded: false }]), "expand")
-assert.strictEqual(m.toggleMethod([{ expanded: true }, { expanded: false }]), "collapse")
-assert.strictEqual(m.toggleMethod([null, { expanded: true }]), "collapse")
-assert.strictEqual(m.toggleMethod([]), "expand")
+// nextMethod: one answer for every bar, so they can't swap states
+assert.strictEqual(m.nextMethod(["collapsed"], "toggle", true), "expand")
+assert.strictEqual(m.nextMethod(["open"], "toggle", true), "collapse")
+assert.strictEqual(m.nextMethod(["all", "collapsed"], "toggle", true), "collapse")
+assert.strictEqual(m.nextMethod(["collapsed"], "all", true), "expandAll")
+assert.strictEqual(m.nextMethod(["open"], "all", true), "expandAll")
+assert.strictEqual(m.nextMethod(["all"], "all", true), "expand")
+assert.strictEqual(m.nextMethod(["open", "all"], "all", true), "expand")
+assert.strictEqual(m.nextMethod(["collapsed"], "all", false), "expand")   // section off: acts as a click
+assert.strictEqual(m.nextMethod(["open"], "all", false), "collapse")
+assert.strictEqual(m.nextMethod([], "toggle", true), "expand")
+assert.strictEqual(m.peekReleaseCloses(true, 351), true)
+assert.strictEqual(m.peekReleaseCloses(true, 350), false)
+assert.strictEqual(m.peekReleaseCloses(false, 2000), false)
 
 // names
 assert.strictEqual(m.prettyName("omarchy.keyboard-layout"), "Keyboard layout")

@@ -2,6 +2,8 @@
 
 // Pure helpers for Tuck.qml, kept free of QML so tests can run them in node.
 
+var MODES = ["collapsed", "open", "all"]
+var PEEK_MS = 350
 var ICON_STYLES = ["chevron", "arrow", "caret", "double", "dots"]
 var OPEN_ON = ["click", "hover"]
 var OPEN_TOWARD = ["auto", "start", "end"]
@@ -175,12 +177,20 @@ function withSetting(settings, id, key, value) {
   return next
 }
 
-// What a toggle does to every bar at once: close them if any is open, else
-// open them. Toggling each by itself would swap bars that had drifted apart,
-// as when one auto-hides while the pointer holds another open.
-function toggleMethod(widgets) {
-  for (var i = 0; i < widgets.length; i++) if (widgets[i] && widgets[i].expanded) return "collapse"
-  return "expand"
+// The method that does `action` ("toggle" or "all") on every bar at once,
+// given their modes. Deciding once keeps bars that had drifted apart, as when
+// one auto-hides while the pointer holds another open, from swapping states.
+// Toggle closes them if any is open, else opens them. "all" steps back to open
+// if any shows everything, else shows everything; with the always-hidden
+// section off it is a toggle. "expand" here means: go to open.
+function nextMethod(modes, action, alwaysHidden) {
+  if (action === "all" && alwaysHidden) return modes.indexOf("all") !== -1 ? "expand" : "expandAll"
+  return modes.indexOf("open") !== -1 || modes.indexOf("all") !== -1 ? "collapse" : "expand"
+}
+
+// Peek: letting go of the key closes again only if it opened Tuck and was held.
+function peekReleaseCloses(collapsedAtPress, heldMs) {
+  return collapsedAtPress && heldMs > PEEK_MS
 }
 
 function entryId(entry) {
@@ -245,11 +255,11 @@ function tooltip(strings, count, open, cfg, secsText) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
+    MODES: MODES, ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
     ICON_SPACINGS: ICON_SPACINGS, lastCharacter: lastCharacter,
     resolve: resolve, withSetting: withSetting,
     opensTowardEnd: opensTowardEnd, glyph: glyph, shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
-    toggleMethod: toggleMethod, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
+    nextMethod: nextMethod, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
     untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip
   }
 }
