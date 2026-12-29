@@ -135,17 +135,13 @@ function layout() {
 }
 assert.deepStrictEqual(m.tuckedIds(layout()), ["omarchy.bluetooth", "omarchy.weather", "omarchy.audio"])
 // untuckCommand: ids as arguments, landing on the visible side in tucked order
-assert.strictEqual(m.untuckCommand([], "tim.tuck", false, []), null)
-assert.strictEqual(m.untuckCommand(["", 5], "tim.tuck", false, []), null)
-const untucked = m.untuckCommand(["a.one", "b.two"], "tim.tuck", false, ["b.two", "c.three"])
-const cmd = untucked.argv
-// untucking also drops the ids from the always-hidden list
-assert.deepStrictEqual(untucked.hiddenIds, ["c.three"])
-assert.deepStrictEqual(m.untuckCommand(["a.one"], "tim.tuck", true, undefined).hiddenIds, [])
+assert.strictEqual(m.untuckCommand([], "tim.tuck", false), null)
+assert.strictEqual(m.untuckCommand(["", 5], "tim.tuck", false), null)
+const cmd = m.untuckCommand(["a.one", "b.two"], "tim.tuck", false)
 assert.deepStrictEqual(cmd.slice(0, 2), ["sh", "-c"])
 assert.deepStrictEqual(cmd.slice(3), ["sh", "tim.tuck", "b.two", "a.one"])
 assert.ok(cmd[2].includes("--after") && !cmd[2].includes("a.one"))
-assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true, []).argv[2].includes("--before"))
+assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true)[2].includes("--before"))
 // Run it for real against a stand-in `omarchy`, ids with shell metacharacters included.
 {
   const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process")
@@ -154,7 +150,7 @@ assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true, []).argv[2].includes("--bef
   fs.writeFileSync(path.join(dir, "omarchy"), `#!/bin/sh\nprintf '%s|' "$@" >> "${log}"; echo >> "${log}"\n`, { mode: 0o755 })
   const run = (ids, towardEnd) => {
     fs.writeFileSync(log, "")
-    const c = m.untuckCommand(ids, "tim.tuck", towardEnd, []).argv
+    const c = m.untuckCommand(ids, "tim.tuck", towardEnd)
     cp.execFileSync(c[0], c.slice(1), { env: { ...process.env, PATH: dir + ":" + process.env.PATH } })
     return fs.readFileSync(log, "utf8").trim().split("\n")
   }
@@ -274,9 +270,10 @@ assert.deepStrictEqual(m.reconcileHidden(["a", "c", "b", "d"], ["a", "b", "c", "
 // Removals (untuck, drag out): a widget leaving doesn't break the run for the ones nearer than it
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], ["c", "d"]), ["c"])            // the far hidden one leaves
 assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["b", "c", "d"]), ["b", "d"])   // one from the middle of the run
-// ...even with the list already pruned before the layout changed (review replays)
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "c"], ["c"]), ["c"])
-assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["b", "d"]), ["b", "d"])
+// ...but one that leaves doesn't join a listed-but-tucked widget to the run (review round 3)
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d"], ["b", "d"]), ["d"])   // c untucked: b stays tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b"], ["b"]), [])               // c, d untucked: b stays tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "d"], ["b", "d"]), ["d"])   // b itself leaves
 // a multi-id untuck, replayed one layout at a time (the sh loop moves one id per step), both orders
 {
   let list = ["b", "c", "d"]

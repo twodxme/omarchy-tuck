@@ -252,15 +252,15 @@ function hasStockTray(layout) {
 // layout, so widgets move through `omarchy bar move`. They land on the
 // visible side of the divider (before it when the section opens past it)
 // in their tucked order. Ids travel as arguments, never inside the script.
-// Untucking also takes the ids off the always-hidden list: { argv, hiddenIds }.
-function untuckCommand(ids, tuckId, towardEnd, hiddenIds) {
+// The always-hidden list loses the ids as each one leaves the section
+// (reconcileHidden), not here.
+function untuckCommand(ids, tuckId, towardEnd) {
   var list = (Array.isArray(ids) ? ids : []).filter(function(id) { return typeof id === "string" && id !== "" })
   if (!list.length) return null
-  var remaining = idList(hiddenIds).filter(function(id) { return list.indexOf(id) === -1 })
   // Each --after lands right after the divider, so go last to first.
   if (!towardEnd) list = list.slice().reverse()
   var script = 'for id; do omarchy bar move "$id" ' + (towardEnd ? "--before" : "--after") + ' "$TUCK_ID" || exit 1; done'
-  return { argv: ["sh", "-c", 'TUCK_ID=$1; shift; ' + script, "sh", tuckId].concat(list), hiddenIds: remaining }
+  return ["sh", "-c", 'TUCK_ID=$1; shift; ' + script, "sh", tuckId].concat(list)
 }
 
 // ------------------------------------------------------ always-hidden split
@@ -390,7 +390,8 @@ function keepPresent(ids, order) {
 // tucked id never turns hidden later. For one drag: dropped between two
 // hidden widgets or beyond the last, the widget is hidden; dropped among
 // tucked ones, tucked; dropped at the split, it keeps its status, and a
-// newcomer is tucked. A widget leaving the section doesn't break the run. `intents` ({ id: "hidden" | "tucked" }) are moves Tuck
+// newcomer is tucked. A widget leaving the section changes no one else's
+// status. `intents` ({ id: "hidden" | "tucked" }) are moves Tuck
 // made itself (setWidgetPlace, a flip): at the split, or when several moves
 // arrive as one change, they get the status Tuck meant. Anything else (a
 // hand edit) hides nothing new. Ids gone from the section are dropped.
@@ -402,10 +403,11 @@ function reconcileHidden(oldOrder, newOrder, hiddenIds, hint, intents) {
   // for what showed before the move.
   var listedBefore = idList(hiddenIds)
   for (var k in meant) if (listedBefore.indexOf(k) === -1) listedBefore.push(k)
-  // Widgets that left (untucked, dragged out) don't break the run for the
-  // ones nearer than them.
-  var stayed = before.filter(function(x) { return after.indexOf(x) !== -1 })
-  var hiddenBefore = hiddenRun(stayed, listedBefore, false)
+  // Read on the old order, then without the widgets that left (untucked,
+  // dragged out): a hidden one leaving doesn't break the run for the ones
+  // nearer than it, and a tucked one leaving doesn't join a listed but
+  // tucked widget to it.
+  var hiddenBefore = hiddenRun(before, listedBefore, false).filter(function(x) { return after.indexOf(x) !== -1 })
   var candidates = hiddenBefore.slice()
   function set(id, hidden) {
     candidates = without(candidates, id)

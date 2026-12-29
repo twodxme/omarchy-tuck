@@ -294,9 +294,9 @@ BarWidget {
   // list pruned ahead of them would break the run in the layouts between.
   // Each step's reconcile drops the ids that left and keeps the rest.
   function untuck(ids) {
-    var command = Model.untuckCommand(ids, moduleName, towardEnd, cfg.alwaysHiddenIds)
+    var command = Model.untuckCommand(ids, moduleName, towardEnd)
     if (!command || moving) return
-    runCommands([command.argv])
+    runCommands([command])
   }
 
   // Runs argv lists one after another; a failure drops the rest.
