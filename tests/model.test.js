@@ -407,4 +407,38 @@ assert.strictEqual(m.closesByItself(true, "HDMI-A-1"), false)
 assert.strictEqual(m.closesByItself(true, "eDP-1"), true)
 assert.strictEqual(m.closesByItself(false, "HDMI-A-1"), true)
 
+// appearance: the arrow
+const e = m.resolve({ arrowEmoji: "🦊" })
+assert.strictEqual(m.arrowText(e, true, false), "🦊")
+assert.strictEqual(m.arrowText(e, false, true), "🦊")
+assert.strictEqual(m.arrowText(m.resolve({}), false, false), m.glyph("chevron", false, false))
+assert.strictEqual(m.arrowText(m.resolve({ iconStyle: "dots" }), true, true), m.glyph("dots", true, true))
+assert.strictEqual(m.arrowOpacity(e, true), 0.45)
+assert.strictEqual(m.arrowOpacity(e, false), 1)
+assert.strictEqual(m.arrowOpacity(m.resolve({ arrowEmoji: "🦊", fadeEmojiWhenOpen: false }), true), 1)
+assert.strictEqual(m.arrowOpacity(m.resolve({}), true), 1)
+// appearance: what counts
+assert.strictEqual(m.countShown(2, 3), 5)
+assert.strictEqual(m.hasHiddenContent(0, 0), false)
+assert.strictEqual(m.hasHiddenContent(0, 1), true)
+assert.strictEqual(m.hasHiddenContent(1, 0), true)
+// appearance: the arrow hides only when asked, empty, closed and without settings
+const hide = m.resolve({ hideWhenEmpty: true })
+assert.strictEqual(m.arrowHidden(hide, false, false, false), true)
+assert.strictEqual(m.arrowHidden(hide, true, false, false), false)
+assert.strictEqual(m.arrowHidden(hide, false, true, false), false)   // open, or a drag
+assert.strictEqual(m.arrowHidden(hide, false, false, true), false)   // settings open
+assert.strictEqual(m.arrowHidden(m.resolve({}), false, false, false), false)
+// appearance: dividers
+const split = m.resolve({ alwaysHidden: true })
+assert.deepStrictEqual(m.dividers(split, "collapsed", false, 50, 2), { solid: false, dashed: false })
+assert.deepStrictEqual(m.dividers(split, "open", true, 50, 2), { solid: true, dashed: false })
+assert.deepStrictEqual(m.dividers(split, "all", true, 50, 2), { solid: true, dashed: true })
+assert.deepStrictEqual(m.dividers(split, "all", true, 50, 0), { solid: true, dashed: false })
+assert.deepStrictEqual(m.dividers(m.resolve({}), "all", true, 50, 2), { solid: true, dashed: false })
+assert.deepStrictEqual(m.dividers(m.resolve({ alwaysHidden: true, showDivider: false }), "all", true, 50, 2),
+  { solid: false, dashed: true })
+// nothing tucked: the dashed line sits beside the arrow, so the solid one gives way
+assert.deepStrictEqual(m.dividers(split, "all", true, 0, 2), { solid: false, dashed: true })
+
 console.log("model tests: ok")

@@ -31,7 +31,7 @@ assert.ok(readme.includes("- **" + manifest.version + ":**"), "README changelog 
 
 // Every string the code asks for exists, and every string is used.
 const code = read("Tuck.qml") + read("TuckSettings.qml") + read("TuckModel.js") + read("AppIconModel.js")
-  + read("AppIcons.qml") + read("AppIconMenu.qml")
+  + read("AppIcons.qml") + read("AppIconMenu.qml") + read("DividerLine.qml")
 const used = new Set(code.match(/"(?:tooltip|settings)\.[A-Za-z.]*[A-Za-z]"/g).map(s => s.slice(1, -1)))
 for (const style of m.ICON_STYLES) used.add("settings.iconStyle." + style)
 assert.deepStrictEqual([...used].filter(k => !(k in en)), [], "missing from en.json")

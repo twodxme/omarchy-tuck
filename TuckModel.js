@@ -142,6 +142,40 @@ function glyph(style, towardEnd, open) {
   return pointsEnd ? pair[1] : pair[0]
 }
 
+// ------------------------------------------------------------- appearance
+
+// What the arrow draws: the chosen emoji, else the style's glyph.
+function arrowText(cfg, towardEnd, open) {
+  return cfg.arrowEmoji || glyph(cfg.iconStyle, towardEnd, open)
+}
+
+// An emoji keeps its colours, so open shows by fading it instead.
+function arrowOpacity(cfg, open) {
+  return cfg.arrowEmoji && open && cfg.fadeEmojiWhenOpen ? 0.45 : 1
+}
+
+// The number beside the arrow. Always-hidden things don't count.
+function countShown(tuckedWidgets, tuckedIcons) {
+  return tuckedWidgets + tuckedIcons
+}
+
+function hasHiddenContent(tuckedCount, hiddenCount) {
+  return tuckedCount + hiddenCount > 0
+}
+
+// With "hide when empty". A drag counts as `open`.
+function arrowHidden(cfg, hasContent, open, settingsOpen) {
+  return cfg.hideWhenEmpty && !hasContent && !open && !settingsOpen
+}
+
+// Which lines show: the solid one beside the arrow while open, the dashed one
+// at the split in "all". With nothing tucked (`tuckedLength` 0) both would
+// land beside the arrow, and the dashed one is the one that says something.
+function dividers(cfg, mode, open, tuckedLength, hiddenCount) {
+  var dashed = mode === "all" && cfg.alwaysHidden && hiddenCount > 0
+  return { solid: open && cfg.showDivider && !(dashed && tuckedLength <= 0), dashed: dashed }
+}
+
 // How far the strip shows past the arrow, along the bar: nothing collapsed,
 // the tucked part open, all of it in "all". A drag or a tucked widget's panel
 // (holdOpen) lifts a collapsed Tuck to the tucked part, never further.
@@ -543,6 +577,8 @@ if (typeof module !== "undefined") {
     MODES: MODES, ICON_STYLES: ICON_STYLES, OPEN_ON: OPEN_ON, OPEN_TOWARD: OPEN_TOWARD,
     ICON_SPACINGS: ICON_SPACINGS, lastCharacter: lastCharacter,
     resolve: resolve, withSetting: withSetting,
+    arrowText: arrowText, arrowOpacity: arrowOpacity, countShown: countShown,
+    hasHiddenContent: hasHiddenContent, arrowHidden: arrowHidden, dividers: dividers,
     opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
     shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     nextMethod: nextMethod, autoHideDue: autoHideDue, appSwitchCloses: appSwitchCloses,

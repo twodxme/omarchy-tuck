@@ -575,8 +575,18 @@ BarWidget {
   }
 
   // The settings popup hangs off the arrow, so the arrow stays while it's open.
-  readonly property int appIconCount: appItems.shown.length + appItems.tucked.length + appItems.hidden.length
-  visible: !(cfg.hideWhenEmpty && sectionCount === 0 && appIconCount === 0 && !open && !settingsOpen)
+  // What Tuck holds: tucked, and always hidden. Counted from the layout, so
+  // it is right before the section has been measured.
+  readonly property int hiddenWidgetCount: split.hidden.length
+  readonly property int tuckedCount: Model.countShown(sectionCount - hiddenWidgetCount, appItems.tucked.length)
+  readonly property int hiddenCount: hiddenWidgetCount + appItems.hidden.length
+  readonly property bool hasContent: Model.hasHiddenContent(tuckedCount, hiddenCount)
+  // "Hide when empty" takes the arrow away; shown app icons stay.
+  readonly property bool arrowHidden: Model.arrowHidden(cfg, hasContent, open, settingsOpen)
+  readonly property var dividers: Model.dividers(cfg, mode, open, content.tuckedLength, hiddenCount)
+  readonly property color lineColor: bar ? bar.barForeground : Commons.Color.foreground
+
+  visible: !(arrowHidden && appItems.shown.length === 0)
   clip: false
   implicitWidth: vertical ? barSize : content.implicitWidth
   implicitHeight: vertical ? content.implicitHeight : barSize
@@ -586,7 +596,8 @@ BarWidget {
     id: content
     anchors.fill: parent
 
-    readonly property real chevronAlong: root.vertical ? chevron.implicitHeight : chevron.implicitWidth
+    readonly property real chevronAlong: root.arrowHidden ? 0
+      : (root.vertical ? chevron.implicitHeight : chevron.implicitWidth)
     // The strip, near end to far:
     // [tucked icons][tucked widgets | hidden widgets][hidden icons],
     // laid out from the bar's start, so mirrored when it opens toward the start.
@@ -680,6 +691,19 @@ BarWidget {
           x: root.vertical ? 0 : content.hiddenIconsAt
           y: root.vertical ? content.hiddenIconsAt : 0
         }
+
+        // The dashed line at the split, `tuckedLength` from the near end.
+        DividerLine {
+          readonly property real at: Math.round((root.towardEnd ? content.tuckedLength
+            : content.stripLength - content.tuckedLength) - 0.5)
+          visible: root.dividers.dashed
+          dashed: true
+          vertical: root.vertical
+          color: root.lineColor
+          length: Math.round(root.barSize * 0.6)
+          x: root.vertical ? (root.barSize - width) / 2 : at
+          y: root.vertical ? at : (root.barSize - height) / 2
+        }
       }
     }
 
@@ -690,11 +714,15 @@ BarWidget {
       y: root.vertical ? content.geometry.chevronAt : 0
       width: implicitWidth
       height: implicitHeight
-      text: Model.glyph(root.cfg.iconStyle, root.towardEnd, root.open)
+      visible: !root.arrowHidden
+      // An emoji is drawn below instead: the button's glyph would tint it.
+      text: root.cfg.arrowEmoji ? "" : Model.arrowText(root.cfg, root.towardEnd, root.open)
+      // Without this the button hides itself while it has no text.
+      hasVisualContent: true
       textRotation: root.vertical ? 90 : 0
-      labelText: root.cfg.showCount && !root.open && root.sectionCount > 0 && !root.vertical
-        ? Commons.I18n.formatNumber(root.sectionCount, 0) : ""
-      dimmed: root.sectionCount === 0 && !root.open
+      labelText: root.cfg.showCount && !root.open && root.tuckedCount > 0 && !root.vertical
+        ? Commons.I18n.formatNumber(root.tuckedCount, 0) : ""
+      dimmed: !root.hasContent && !root.open
       // The conflict warning shows even with tooltips off: it's the one
       // thing a user has to act on.
       tooltipText: (root.trayConflict ? strings.t("tooltip.trayConflict") + (root.cfg.showTooltip ? "\n" : "") : "")
@@ -705,6 +733,39 @@ BarWidget {
         if (button === Qt.RightButton) root.settingsOpen = !root.settingsOpen
         else root.act(button === Qt.MiddleButton ? "all" : "toggle")
       }
+
+      // The count label sits left of the glyph's place, shifting it over.
+      TextMetrics {
+        id: countMetrics
+        font.family: chevron.fontFamily
+        font.pixelSize: chevron.fontSize
+        text: chevron.labelText
+      }
+
+      Text {
+        visible: root.cfg.arrowEmoji !== ""
+        anchors.centerIn: parent
+        anchors.horizontalCenterOffset: chevron.labelText !== ""
+          ? (countMetrics.advanceWidth + Style.space(4)) / 2 : 0
+        textFormat: Text.PlainText
+        text: root.cfg.arrowEmoji ? Model.arrowText(root.cfg, root.towardEnd, root.open) : ""
+        font.family: chevron.fontFamily
+        font.pixelSize: Style.bar.iconFont
+        color: root.lineColor
+        opacity: Model.arrowOpacity(root.cfg, root.open)
+        scale: chevron.pressScale
+      }
+    }
+
+    // The solid line, on the strip side of the arrow.
+    DividerLine {
+      readonly property real at: root.towardEnd ? content.geometry.clipAt - 1 : content.geometry.chevronAt
+      visible: root.dividers.solid
+      vertical: root.vertical
+      color: root.lineColor
+      length: Math.round(root.barSize * 0.6)
+      x: root.vertical ? (root.barSize - width) / 2 : at
+      y: root.vertical ? at : (root.barSize - height) / 2
     }
   }
 
