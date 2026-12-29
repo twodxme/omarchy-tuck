@@ -94,6 +94,22 @@ PopupCard {
         color: Commons.Color.urgent
       }
 
+      PlainText {
+        visible: tuck.trayConflict && tuck.trayError !== ""
+        width: parent.width
+        text: tuck.strings.t("settings.useTuckFailed").arg(tuck.trayError)
+        color: Commons.Color.urgent
+      }
+
+      Button {
+        visible: tuck.trayConflict
+        text: tuck.strings.t("settings.useTuck")
+        bordered: true
+        enabled: !tuck.removingTray
+        opacity: enabled ? 1 : 0.5
+        onClicked: tuck.useTuckInstead()
+      }
+
       // ------------------------------------------------------- behavior
       PanelSectionHeader { text: tuck.strings.t("settings.behavior") }
 

@@ -272,15 +272,20 @@ function tuckedIds(layout) {
   return ids
 }
 
-// Whether Omarchy's own tray is on the bar too. It hosts the same section, so
-// the two fight over it.
-function hasStockTray(layout) {
-  if (!layout) return false
+// Omarchy's own tray entry when it is on the bar too, else null.
+function stockTrayEntry(layout) {
+  if (!layout) return null
   for (var key in layout) {
     if (key === "tray" || !Array.isArray(layout[key])) continue
-    for (var i = 0; i < layout[key].length; i++) if (entryId(layout[key][i]) === "omarchy.tray") return true
+    for (var i = 0; i < layout[key].length; i++)
+      if (entryId(layout[key][i]) === "omarchy.tray") return layout[key][i]
   }
-  return false
+  return null
+}
+
+// It hosts the same section as Tuck, so the two fight over it.
+function hasStockTray(layout) {
+  return stockTrayEntry(layout) !== null
 }
 
 // The command that untucks `ids`: Omarchy lets only bar plugins rewrite the
@@ -541,7 +546,7 @@ if (typeof module !== "undefined") {
     opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
     shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     nextMethod: nextMethod, autoHideDue: autoHideDue, appSwitchCloses: appSwitchCloses,
-    isBuiltInScreen: isBuiltInScreen, closesByItself: closesByItself, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
+    isBuiltInScreen: isBuiltInScreen, closesByItself: closesByItself, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, stockTrayEntry: stockTrayEntry, hasStockTray: hasStockTray,
     untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip,
     stripOffsets: stripOffsets, measuredSlots: measuredSlots, hiddenRun: hiddenRun, splitSection: splitSection,
     sameList: sameList, movedId: movedId, keepPresent: keepPresent, reconcileHidden: reconcileHidden,

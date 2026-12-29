@@ -98,6 +98,25 @@ function withPlace(appIcons, key, place) {
   return places
 }
 
+// Omarchy's tray entry as Tuck settings: pinned icons become shown, hidden
+// ones always hidden (hidden wins), the rest stay tucked.
+function importStockTray(trayEntry) {
+  var appIcons = {}
+  var alwaysHidden = false
+  var lists = [["pinned", "shown"], ["hidden", "hidden"]]
+  for (var l = 0; l < lists.length; l++) {
+    var ids = trayEntry && trayEntry[lists[l][0]]
+    if (!Array.isArray(ids)) continue
+    for (var i = 0; i < ids.length; i++) {
+      var key = typeof ids[i] === "string" ? iconKey({ id: ids[i] }) : ""
+      if (!key) continue
+      appIcons[key] = lists[l][1]
+      if (lists[l][1] === "hidden") alwaysHidden = true
+    }
+  }
+  return { appIcons: appIcons, alwaysHidden: alwaysHidden }
+}
+
 // App-supplied text on one line, without control characters. Not escaped: it is
 // only ever drawn as plain text.
 function plainText(value, max) {
@@ -152,7 +171,7 @@ function menuRowHidden(atRoot, index, entry, itemTitle) {
 if (typeof module !== "undefined") {
   module.exports = {
     iconKey: iconKey, placeOf: placeOf, ownedByOmarchy: ownedByOmarchy, visibleItems: visibleItems,
-    byPlace: byPlace, withPlace: withPlace, plainText: plainText, iconExtent: iconExtent,
+    byPlace: byPlace, withPlace: withPlace, importStockTray: importStockTray, plainText: plainText, iconExtent: iconExtent,
     clickAction: clickAction, listed: listed, placeShows: placeShows, menuRowHidden: menuRowHidden
   }
 }

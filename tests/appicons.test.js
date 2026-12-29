@@ -81,4 +81,15 @@ assert.strictEqual(a.menuRowHidden(true, 2, entry("", { isSeparator: true }), "x
 assert.strictEqual(a.menuRowHidden(false, 0, entry("", { isSeparator: true }), "x"), false)
 assert.strictEqual(a.menuRowHidden(true, 0, null, "x"), false)
 
+// Taking over from the stock tray: pinned becomes shown, hidden becomes
+// always hidden (and wins over pinned), keyed like Tuck's own icons.
+assert.deepStrictEqual(a.importStockTray({ id: "omarchy.tray", pinned: ["nm-applet"], hidden: ["steam_3", "nm-applet"] }),
+  { appIcons: { "nm-applet": "hidden", "steam_": "hidden" }, alwaysHidden: true })
+assert.deepStrictEqual(a.importStockTray({ id: "omarchy.tray", pinned: ["nm-applet"] }),
+  { appIcons: { "nm-applet": "shown" }, alwaysHidden: false })
+assert.deepStrictEqual(a.importStockTray({ id: "omarchy.tray" }), { appIcons: {}, alwaysHidden: false })
+assert.deepStrictEqual(a.importStockTray("omarchy.tray"), { appIcons: {}, alwaysHidden: false })
+assert.deepStrictEqual(a.importStockTray(null), { appIcons: {}, alwaysHidden: false })
+assert.deepStrictEqual(a.importStockTray({ pinned: "x", hidden: [5, ""] }), { appIcons: {}, alwaysHidden: false })
+
 console.log("app icon tests: ok")

@@ -171,6 +171,13 @@ assert.strictEqual(m.hasStockTray({ right: [{ id: "tim.tuck" }], tray: ["omarchy
 assert.strictEqual(m.hasStockTray({ left: ["omarchy.menu"], right: [{ id: "omarchy.tray" }, "tim.tuck"] }), true)
 assert.strictEqual(m.hasStockTray({ center: "omarchy.tray" }), false)
 
+// stockTrayEntry: the entry itself, found by the same rule
+const stock = { id: "omarchy.tray", hidden: ["x"] }
+assert.strictEqual(m.stockTrayEntry({ right: ["tim.tuck", stock] }), stock)
+assert.strictEqual(m.stockTrayEntry({ left: ["omarchy.tray"] }), "omarchy.tray")
+assert.strictEqual(m.stockTrayEntry({ tray: [stock] }), null)
+assert.strictEqual(m.stockTrayEntry(null), null)
+
 // tooltip
 const strings = { t: k => k, tn: (k, n) => ({ arg: x => `${k}(${n}):${x}` }) }
 assert.strictEqual(m.tooltip(strings, 0, false, d, "10"), "tooltip.empty\ntooltip.autoHideOn(10):10\ntooltip.settings")

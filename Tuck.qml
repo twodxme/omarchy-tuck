@@ -142,7 +142,35 @@ BarWidget {
   }
 
   readonly property var tuckedIds: Model.tuckedIds(bar ? bar.layoutConfig : null)
-  readonly property bool trayConflict: Model.hasStockTray(bar ? bar.layoutConfig : null)
+  readonly property var stockTrayEntry: Model.stockTrayEntry(bar ? bar.layoutConfig : null)
+  readonly property bool trayConflict: stockTrayEntry !== null
+
+  // "Use Tuck instead": take over the stock tray's icon places, then remove
+  // it. The settings are saved first, in one write, so a failed removal
+  // leaves the tray (and the warning) with nothing lost.
+  property string trayError: ""
+  readonly property bool removingTray: trayRemover.running
+  function useTuckInstead() {
+    if (!stockTrayEntry || trayRemover.running) return
+    if (!bar || !bar.shell || typeof bar.shell.updateEntryInline !== "function") return
+    var imported = AppIconModel.importStockTray(stockTrayEntry)
+    var icons = imported.appIcons
+    // Places already chosen in Tuck win.
+    for (var key in cfg.appIcons) icons[key] = cfg.appIcons[key]
+    var next = Model.withSetting(settings, moduleName, "appIcons", icons)
+    if (imported.alwaysHidden) next = Model.withSetting(next, moduleName, "alwaysHidden", true)
+    bar.shell.updateEntryInline(moduleName, next)
+    trayError = ""
+    trayRemover.running = true
+  }
+  Process {
+    id: trayRemover
+    command: ["omarchy", "plugin", "disable", "omarchy.tray"]
+    stderr: StdioCollector { id: trayRemoverErrors }
+    onExited: function(code) {
+      if (code !== 0) root.trayError = AppIconModel.plainText(trayRemoverErrors.text) || "exit " + code
+    }
+  }
 
   // ---------------------------------------------------------------- app icons
 
