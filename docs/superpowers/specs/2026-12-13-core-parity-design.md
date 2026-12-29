@@ -1,6 +1,6 @@
 # Core parity with Tuck for macOS: design
 
-Sub-project 1 of 4. Status: open questions settled 2026-12-29; waiting for final approval. Compared against macos-tuck 1.4.21 (`d56d181`), omarchy-tuck 1.1.2 and Omarchy 4.5.0-3.
+Sub-project 1 of 4. Status: approved 2026-12-29. Compared against macos-tuck 1.4.21 (`d56d181`), omarchy-tuck 1.1.2 and Omarchy 4.5.0-3.
 
 ## Goal
 
