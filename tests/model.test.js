@@ -135,13 +135,17 @@ function layout() {
 }
 assert.deepStrictEqual(m.tuckedIds(layout()), ["omarchy.bluetooth", "omarchy.weather", "omarchy.audio"])
 // untuckCommand: ids as arguments, landing on the visible side in tucked order
-assert.strictEqual(m.untuckCommand([], "tim.tuck", false), null)
-assert.strictEqual(m.untuckCommand(["", 5], "tim.tuck", false), null)
-const cmd = m.untuckCommand(["a.one", "b.two"], "tim.tuck", false)
+assert.strictEqual(m.untuckCommand([], "tim.tuck", false, []), null)
+assert.strictEqual(m.untuckCommand(["", 5], "tim.tuck", false, []), null)
+const untucked = m.untuckCommand(["a.one", "b.two"], "tim.tuck", false, ["b.two", "c.three"])
+const cmd = untucked.argv
+// untucking also drops the ids from the always-hidden list
+assert.deepStrictEqual(untucked.hiddenIds, ["c.three"])
+assert.deepStrictEqual(m.untuckCommand(["a.one"], "tim.tuck", true, undefined).hiddenIds, [])
 assert.deepStrictEqual(cmd.slice(0, 2), ["sh", "-c"])
 assert.deepStrictEqual(cmd.slice(3), ["sh", "tim.tuck", "b.two", "a.one"])
 assert.ok(cmd[2].includes("--after") && !cmd[2].includes("a.one"))
-assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true)[2].includes("--before"))
+assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true, []).argv[2].includes("--before"))
 // Run it for real against a stand-in `omarchy`, ids with shell metacharacters included.
 {
   const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process")
@@ -150,7 +154,7 @@ assert.ok(m.untuckCommand(["x.y"], "tim.tuck", true)[2].includes("--before"))
   fs.writeFileSync(path.join(dir, "omarchy"), `#!/bin/sh\nprintf '%s|' "$@" >> "${log}"; echo >> "${log}"\n`, { mode: 0o755 })
   const run = (ids, towardEnd) => {
     fs.writeFileSync(log, "")
-    const c = m.untuckCommand(ids, "tim.tuck", towardEnd)
+    const c = m.untuckCommand(ids, "tim.tuck", towardEnd, []).argv
     cp.execFileSync(c[0], c.slice(1), { env: { ...process.env, PATH: dir + ":" + process.env.PATH } })
     return fs.readFileSync(log, "utf8").trim().split("\n")
   }
@@ -179,5 +183,138 @@ assert.strictEqual(m.emptyDropRoom(0, false, 26), 0)
 assert.strictEqual(m.emptyDropRoom(2, true, 26), 0)
 assert.strictEqual(m.emptyDropRoom(0, true, undefined), 0)
 assert.strictEqual(m.emptyDropRoom(0, true, -3), 0)
+
+// withSetting: a list replaces the old one, it doesn't merge (stale ids go)
+assert.deepStrictEqual(m.withSetting({ id: "tim.tuck", alwaysHiddenIds: ["gone.plugin", "a"] }, "tim.tuck", "alwaysHiddenIds", ["a"]).alwaysHiddenIds, ["a"])
+
+// stripOffsets: near to far [tucked icons][section][hidden icons], laid out from the bar's start
+assert.deepStrictEqual(m.stripOffsets(true, 10, 50, 20), { tuckedIconsAt: 0, sectionAt: 10, hiddenIconsAt: 60 })
+assert.deepStrictEqual(m.stripOffsets(false, 10, 50, 20), { tuckedIconsAt: 70, sectionAt: 20, hiddenIconsAt: 0 })
+assert.deepStrictEqual(m.stripOffsets(false, 0, 0, 0), { tuckedIconsAt: 0, sectionAt: 0, hiddenIconsAt: 0 })
+
+// measuredSlots: in the layout's order, each slot runs to the next one's start, so gaps count
+assert.deepStrictEqual(m.measuredSlots([{ id: "b", start: 25 }, { id: "a", start: 2 }, { id: "c", start: 48 }], 71, ["a", "b", "c"]),
+  [{ id: "a", length: 25 }, { id: "b", length: 23 }, { id: "c", length: 23 }])
+assert.deepStrictEqual(m.measuredSlots([], 0, []), [])
+// a zero-width widget ties with its neighbour: the layout says which comes first
+assert.deepStrictEqual(m.measuredSlots([{ id: "c", start: 23 }, { id: "b", start: 23 }, { id: "a", start: 0 }], 46, ["a", "b", "c"]),
+  [{ id: "a", length: 23 }, { id: "b", length: 0 }, { id: "c", length: 23 }])
+// what can't be read is null: a missing or extra id, or positions out of the layout's order
+assert.strictEqual(m.measuredSlots([{ id: "a", start: 0 }], 23, ["a", "b"]), null)
+assert.strictEqual(m.measuredSlots([{ id: "a", start: 0 }, { id: "x", start: 23 }], 46, ["a"]), null)
+assert.strictEqual(m.measuredSlots([{ id: "a", start: 23 }, { id: "b", start: 0 }], 46, ["a", "b"]), null)
+assert.strictEqual(m.measuredSlots([{ id: "a", start: NaN }], 23, ["a"]), null)
+
+// splitSection
+const slots = [{ id: "a", length: 10 }, { id: "b", length: 10 }, { id: "c", length: 10 }, { id: "d", length: 10 }]
+assert.deepStrictEqual(m.splitSection(slots, ["c", "d"], true), { tucked: ["a", "b"], hidden: ["c", "d"], tuckedLength: 20, hiddenLength: 20 })
+assert.deepStrictEqual(m.splitSection(slots, ["b", "d"], true).hidden, ["d"])            // b is outside the run
+assert.deepStrictEqual(m.splitSection(slots, ["c", "d"], false).hidden, [])
+assert.deepStrictEqual(m.splitSection(slots, ["c", "d"], false).tuckedLength, 40)
+assert.deepStrictEqual(m.splitSection(slots, ["gone.plugin", "d"], true).hidden, ["d"])  // stale id ignored
+assert.deepStrictEqual(m.splitSection([], ["x"], true), { tucked: [], hidden: [], tuckedLength: 0, hiddenLength: 0 })
+assert.deepStrictEqual(m.splitSection(slots, ["a", "b", "c", "d"], true).tucked, [])
+
+// movedId
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "c", "b"]) !== null, true)
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "b", "c", "n"]), "n")
+assert.strictEqual(m.movedId(["a", "b", "c", "d"], ["d", "c", "b", "a"]), null)
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "b", "c"]), null)
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "b"]), null)
+assert.strictEqual(m.movedId(["a", "b", "c"], ["c", "a", "b"]), "c")
+// an adjacent swap could be either; take the one that came nearer, so nothing hides by surprise
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "c", "b"]), "c")
+
+// a hint (the widget the bar says is being dragged) settles it, if it explains the change
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "c", "b"], "b"), "b")
+assert.strictEqual(m.movedId(["a", "b", "c"], ["a", "c", "b"], "a"), "c")
+assert.strictEqual(m.movedId(["a", "b", "c"], ["c", "a", "b"], "a"), "c")
+assert.strictEqual(m.movedId(["a", "b"], ["a", "b", "n"], "a"), "n")
+assert.strictEqual(m.movedId(["a", "b", "c", "d"], ["d", "c", "b", "a"], "a"), null)
+
+// reconcileHidden: drag rules (near→far order; hidden run at the far end)
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "a", "d"], ["c", "d"]), ["c", "a", "d"])   // dropped between c and d: hidden
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "c", "d", "a"], ["c", "d"]), ["c", "d", "a"])   // beyond the last: hidden
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b", "c"], ["c", "d"]), ["c"])             // hidden among tucked: tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["b", "a", "c", "d"], ["c", "d"]), ["c", "d"])        // at the split, was tucked: stays
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "b", "d", "c"], ["c", "d"]), ["d", "c"])        // reorder inside hidden
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["a", "b", "n", "c"], ["c"]), ["c"])                       // new arrival at the split: tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "c", "b", "a"], ["c", "d"]), ["c", "d"])        // not one drag: keep listed ids
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["a", "b"], ["c"]), [])                                    // untucked: dropped
+// an adjacent swap across the split: the hint says which widget was dragged
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "b", "d"], ["c", "d"], "b"), ["c", "b", "d"])  // b dragged past c: hidden
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "b", "d"], ["c", "d"], "c"), ["d"])            // c dragged before b: tucked
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "c", "b", "d"], ["c", "d"]), ["d"])                 // no hint: the nearer one
+// a hidden widget dropped at the split (just nearer than the run) keeps its status
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["a", "d", "b", "c"], ["b", "c", "d"]), ["d", "b", "c"])
+// a newcomer dropped between hidden ones is hidden
+assert.deepStrictEqual(m.reconcileHidden(["a", "c", "d"], ["a", "c", "n", "d"], ["c", "d"]), ["c", "n", "d"])
+// Review focus 3: several moves at once (CLI, hand edit): listed ids that still exist keep their place in the list,
+// nothing new is hidden, and ids no longer in the section go
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["c", "a", "d", "b"], ["c", "d"]), ["c", "d"])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c", "d"], ["d", "a", "b"], ["c", "d"]), ["d"])
+// Review focus 4: stale ids are dropped whenever the list is written
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["b", "a", "c"], ["gone.plugin", "c"]), ["c"])
+assert.deepStrictEqual(m.reconcileHidden(["a", "b", "c"], ["c", "b", "a"], ["gone.plugin", "c"]), ["c"])
+assert.deepStrictEqual(m.keepPresent(["gone.plugin", "c", "a", "c"], ["a", "b", "c"]), ["c", "a"])
+assert.deepStrictEqual(m.keepPresent(undefined, ["a"]), [])
+
+// placeCommands: put the widget at the split
+const mv = (id, n) => ["omarchy", "bar", "move", id, "--section", "tray", "--index", String(n)]
+assert.deepStrictEqual(m.placeCommands("a", true, ["a", "b", "c", "d"], ["c", "d"], true), [mv("a", 1)])   // near→far [b,a,c,d]
+assert.deepStrictEqual(m.placeCommands("a", true, ["a", "b", "c", "d"], ["c", "d"], false), [mv("a", 2)])  // bar order [d,c,a,b]
+assert.deepStrictEqual(m.placeCommands("a", true, ["a", "b", "c", "d"], ["c", "d", "a"], true), [mv("a", 1)])  // list already written
+assert.deepStrictEqual(m.placeCommands("a", true, ["a", "b", "c", "d"], [], true), [mv("a", 3)])           // first hidden: to the far end
+assert.deepStrictEqual(m.placeCommands("a", true, ["a", "b", "c", "d"], [], false), [mv("a", 0)])
+assert.deepStrictEqual(m.placeCommands("b", true, ["a", "b", "c", "d"], ["c", "d"], true), [])            // already at the split
+assert.deepStrictEqual(m.placeCommands("d", true, ["a", "b", "c", "d"], [], true), [])                    // already at the far end
+assert.deepStrictEqual(m.placeCommands("d", false, ["a", "b", "c", "d"], ["c", "d"], true), [mv("d", 2)]) // tucking the far one: to the split
+assert.deepStrictEqual(m.placeCommands("d", false, ["a", "b", "c", "d"], ["c", "d"], false), [mv("d", 1)])
+assert.deepStrictEqual(m.placeCommands("c", false, ["a", "b", "c", "d"], ["c", "d"], true), [])           // already at the split
+assert.deepStrictEqual(m.placeCommands("a", false, ["a", "b", "c", "d"], ["c", "d"], true), [])           // already tucked
+assert.deepStrictEqual(m.placeCommands("x", true, ["a", "b"], [], true), [])                             // not in the section
+
+// flipCommands: after the direction flips, the hidden run sits at the new near end; move it to the far end,
+// keeping the bar order. `order` is near→far under the new direction.
+// bar order [a,b,c,d], hidden c,d were far (index 0 near); now index 0 is far
+assert.deepStrictEqual(m.flipCommands(["d", "c", "b", "a"], ["c", "d"], false), [mv("c", 0), mv("d", 1)])
+// bar order [c,d,a,b], hidden c,d were far (index 0 far); now index 0 is near
+assert.deepStrictEqual(m.flipCommands(["c", "d", "a", "b"], ["c", "d"], true), [mv("c", 3), mv("d", 3)])
+assert.deepStrictEqual(m.flipCommands(["a", "b", "c", "d"], ["c", "d"], true), [])     // already at the far end
+assert.deepStrictEqual(m.flipCommands(["a", "b", "c", "d"], [], true), [])
+assert.deepStrictEqual(m.flipCommands(["a", "b"], ["a", "b"], true), [])               // all hidden: nothing to move
+// a listed id outside the run stays where it is
+assert.deepStrictEqual(m.flipCommands(["d", "a", "c", "b"], ["c", "d"], true), [mv("d", 3)])
+// hiddenRun: the run the flip moves, from the near end
+assert.deepStrictEqual(m.hiddenRun(["d", "a", "c", "b"], ["c", "d"], true), ["d"])
+assert.deepStrictEqual(m.hiddenRun(["a", "b", "c", "d"], ["c", "d"], false), ["c", "d"])
+
+// Run the place and flip commands against a model of `omarchy bar move --index` (remove, then insert).
+{
+  const apply = (bar, cmds) => {
+    const out = bar.slice()
+    for (const c of cmds) { const id = c[3]; out.splice(out.indexOf(id), 1); out.splice(Number(c[7]), 0, id) }
+    return out
+  }
+  const near = (bar, zero) => zero ? bar.slice() : bar.slice().reverse()
+  for (const zero of [true, false]) {
+    for (const id of ["a", "b", "c", "d"]) {
+      for (const hidden of [[], ["d"], ["c", "d"], ["b", "c", "d"]]) {
+        for (const toHidden of [true, false]) {
+          const bar = near(["a", "b", "c", "d"], zero)   // bar order whose near→far is a,b,c,d
+          const list = hidden.filter(x => x !== id).concat(toHidden ? [id] : [])
+          const after = near(apply(bar, m.placeCommands(id, toHidden, ["a", "b", "c", "d"], hidden, zero)), zero)
+          const run = m.splitSection(after.map(x => ({ id: x, length: 1 })), list, true).hidden
+          assert.strictEqual(run.includes(id), toHidden, `${id} ${toHidden} ${hidden} ${zero}`)
+          for (const other of hidden) if (other !== id) assert.ok(run.includes(other), `${other} stays hidden`)
+        }
+      }
+    }
+    // flipping moves the hidden run to the new far end and keeps everything's status
+    const bar = zero ? ["c", "d", "a", "b"] : ["a", "b", "c", "d"]
+    const after = near(apply(bar, m.flipCommands(near(bar, zero), ["c", "d"], zero)), zero)
+    assert.deepStrictEqual(m.splitSection(after.map(x => ({ id: x, length: 1 })), ["c", "d"], true).hidden.slice().sort(), ["c", "d"])
+  }
+}
 
 console.log("model tests: ok")

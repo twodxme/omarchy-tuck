@@ -31,9 +31,10 @@ PopupCard {
 
   // Untuck through Omarchy's own CLI; the bar reloads the layout itself.
   function untuck(ids) {
-    var command = Model.untuckCommand(ids, tuck.moduleName, tuck.towardEnd)
+    var command = Model.untuckCommand(ids, tuck.moduleName, tuck.towardEnd, tuck.cfg.alwaysHiddenIds)
     if (!command || settingsPopup.untucker.running) return
-    settingsPopup.untucker.command = command
+    tuck.writeHiddenIds(command.hiddenIds)
+    settingsPopup.untucker.command = command.argv
     settingsPopup.untucker.running = true
   }
   // Held in a property: PopupCard's children must be visual items.

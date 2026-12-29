@@ -252,13 +252,204 @@ function hasStockTray(layout) {
 // layout, so widgets move through `omarchy bar move`. They land on the
 // visible side of the divider (before it when the section opens past it)
 // in their tucked order. Ids travel as arguments, never inside the script.
-function untuckCommand(ids, tuckId, towardEnd) {
+// Untucking also takes the ids off the always-hidden list: { argv, hiddenIds }.
+function untuckCommand(ids, tuckId, towardEnd, hiddenIds) {
   var list = (Array.isArray(ids) ? ids : []).filter(function(id) { return typeof id === "string" && id !== "" })
   if (!list.length) return null
+  var remaining = idList(hiddenIds).filter(function(id) { return list.indexOf(id) === -1 })
   // Each --after lands right after the divider, so go last to first.
   if (!towardEnd) list = list.slice().reverse()
   var script = 'for id; do omarchy bar move "$id" ' + (towardEnd ? "--before" : "--after") + ' "$TUCK_ID" || exit 1; done'
-  return ["sh", "-c", 'TUCK_ID=$1; shift; ' + script, "sh", tuckId].concat(list)
+  return { argv: ["sh", "-c", 'TUCK_ID=$1; shift; ' + script, "sh", tuckId].concat(list), hiddenIds: remaining }
+}
+
+// ------------------------------------------------------ always-hidden split
+//
+// Orders here run near to far: from the arrow outward. The tray section's
+// array starts at the bar's start, so it is near to far when Tuck opens
+// toward the end (nearIsIndexZero) and the other way round otherwise.
+
+// Where each part of the strip starts, laid out from the bar's start: near to
+// far it is [tucked icons][section][hidden icons], mirrored when Tuck opens
+// toward the start.
+function stripOffsets(towardEnd, tuckedIconsLen, sectionLen, hiddenIconsLen) {
+  if (towardEnd) return { tuckedIconsAt: 0, sectionAt: tuckedIconsLen, hiddenIconsAt: tuckedIconsLen + sectionLen }
+  return { tuckedIconsAt: hiddenIconsLen + sectionLen, sectionAt: hiddenIconsLen, hiddenIconsAt: 0 }
+}
+
+// Slots measured in the section, [{ id, start }], to [{ id, length }] in the
+// layout's `order` (the bar's order; a zero-width widget ties with its
+// neighbour, so positions alone can't order it). Each runs from its start to
+// the next one's (the first from 0, the last to the section's end), so
+// spacing between widgets is counted and the lengths add up to the
+// section's. Null when the measurement doesn't fit the layout: an id missing
+// or extra, or positions out of order.
+function measuredSlots(items, extent, order) {
+  var pool = (Array.isArray(items) ? items : []).slice()
+  var ids = Array.isArray(order) ? order : []
+  if (pool.length !== ids.length) return null
+  var starts = []
+  for (var i = 0; i < ids.length; i++) {
+    var at = -1
+    for (var k = 0; k < pool.length && at === -1; k++) if (pool[k] && pool[k].id === ids[i]) at = k
+    if (at === -1) return null
+    var start = Number(pool[at].start)
+    pool[at] = null
+    if (!isFinite(start) || (i > 0 && start < starts[i - 1] - 0.5)) return null
+    starts.push(start)
+  }
+  return ids.map(function(id, i) {
+    var from = i === 0 ? 0 : starts[i]
+    var to = i + 1 < ids.length ? starts[i + 1] : Number(extent)
+    return { id: id, length: Math.max(0, to - from) }
+  })
+}
+
+// The unbroken run of listed ids at one end of `order` (the far end, or the
+// near end with fromNear), in near-to-far order.
+function hiddenRun(order, hiddenIds, fromNear) {
+  var listed = idList(hiddenIds)
+  var ids = Array.isArray(order) ? order : []
+  var run = []
+  if (fromNear) {
+    for (var i = 0; i < ids.length && listed.indexOf(ids[i]) !== -1; i++) run.push(ids[i])
+  } else {
+    for (var j = ids.length - 1; j >= 0 && listed.indexOf(ids[j]) !== -1; j--) run.unshift(ids[j])
+  }
+  return run
+}
+
+// The tray section split into tucked and always-hidden widgets. `slots` are
+// [{ id, length }] near to far. The hidden part is the unbroken run of listed
+// ids from the far end; a listed widget outside it, or an id not in the
+// section, changes nothing. With `enabled` off, everything is tucked.
+function splitSection(slots, hiddenIds, enabled) {
+  var list = Array.isArray(slots) ? slots : []
+  var order = list.map(function(slot) { return slot.id })
+  var run = enabled ? hiddenRun(order, hiddenIds, false) : []
+  var out = { tucked: [], hidden: [], tuckedLength: 0, hiddenLength: 0 }
+  var split = list.length - run.length
+  for (var i = 0; i < list.length; i++) {
+    var length = Number(list[i].length) || 0
+    if (i < split) { out.tucked.push(list[i].id); out.tuckedLength += length }
+    else { out.hidden.push(list[i].id); out.hiddenLength += length }
+  }
+  return out
+}
+
+function sameList(a, b) {
+  if (a.length !== b.length) return false
+  for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+function without(list, id) {
+  return list.filter(function(x) { return x !== id })
+}
+
+// Whether moving `id` alone turns `before` into `after`.
+function explains(before, after, id) {
+  if (after.indexOf(id) === -1) return false
+  return sameList(without(before, id), without(after, id))
+}
+
+// The one id whose move explains going from oldOrder to newOrder: a widget
+// dragged within the section, or one newly arrived in it. Null for anything
+// else (no change, a removal, several moves). An adjacent swap fits either
+// widget: `hint`, the widget the bar said was being dragged, settles it if it
+// fits; without one, take the one that came nearer, which never hides a widget.
+function movedId(oldOrder, newOrder, hint) {
+  var before = Array.isArray(oldOrder) ? oldOrder : []
+  var after = Array.isArray(newOrder) ? newOrder : []
+  if (typeof hint === "string" && hint !== "" && !sameList(before, after) && explains(before, after, hint)
+    && after.length - before.length === (before.indexOf(hint) === -1 ? 1 : 0)) return hint
+  if (after.length === before.length + 1) {
+    for (var i = 0; i < after.length; i++) {
+      if (before.indexOf(after[i]) === -1) return sameList(without(after, after[i]), before) ? after[i] : null
+    }
+    return null
+  }
+  if (after.length !== before.length || sameList(before, after)) return null
+  for (var j = 0; j < after.length; j++) {
+    if (before.indexOf(after[j]) === -1) return null
+    if (sameList(without(before, after[j]), without(after, after[j]))) return after[j]
+  }
+  return null
+}
+
+// `ids` without duplicates or any not in `order`, as listed.
+function keepPresent(ids, order) {
+  var present = Array.isArray(order) ? order : []
+  return idList(ids).filter(function(id) { return present.indexOf(id) !== -1 })
+}
+
+// The always-hidden list after the section went from oldOrder to newOrder,
+// with `hint` as movedId takes it. For one drag: dropped between two hidden widgets or beyond the last, the
+// widget is hidden; dropped among tucked ones, tucked; dropped at the split,
+// it keeps its status, and a newcomer is tucked. Other listed ids that are
+// still in the section keep their status. Anything else (several moves, a
+// hand edit) keeps every listed id still in the section, in list order, so
+// nothing is newly hidden. Ids gone from the section are dropped.
+function reconcileHidden(oldOrder, newOrder, hiddenIds, hint) {
+  var after = Array.isArray(newOrder) ? newOrder : []
+  var listed = idList(hiddenIds)
+  var id = movedId(oldOrder, newOrder, hint)
+  if (id === null) return keepPresent(listed, after)
+  var hiddenBefore = hiddenRun(oldOrder, listed, false)
+  var at = after.indexOf(id)
+  var nearer = at > 0 ? after[at - 1] : null
+  var farther = at + 1 < after.length ? after[at + 1] : null
+  var nearerHidden = nearer !== null && nearer !== id && hiddenBefore.indexOf(nearer) !== -1
+  var fartherHidden = farther !== null && hiddenBefore.indexOf(farther) !== -1
+  var hidden
+  if (nearerHidden) hidden = true                       // between two hidden ones, or beyond the last
+  else if (farther !== null && !fartherHidden) hidden = false  // among tucked ones
+  else hidden = (oldOrder || []).indexOf(id) !== -1 && listed.indexOf(id) !== -1  // at the split
+  return after.filter(function(x) { return x === id ? hidden : listed.indexOf(x) !== -1 })
+}
+
+function moveArgv(id, index) {
+  return ["omarchy", "bar", "move", id, "--section", "tray", "--index", String(index)]
+}
+
+// Where a widget at near-to-far position `at` of `count` sits in the bar's array.
+function barIndex(at, count, nearIsIndexZero) {
+  return nearIsIndexZero ? at : count - 1 - at
+}
+
+// The `omarchy bar move` argv lists that make widget `id` always hidden
+// (toHidden) or tucked, by moving it to the split between the two parts if
+// it isn't already where its new status shows. `order` is near to far;
+// `hiddenIds` may already have the change or not. --index is where the
+// widget ends up in the section's array.
+function placeCommands(id, toHidden, order, hiddenIds, nearIsIndexZero) {
+  var ids = Array.isArray(order) ? order : []
+  if (ids.indexOf(id) === -1) return []
+  var others = without(idList(hiddenIds), id)
+  var list = toHidden ? others.concat([id]) : others
+  var rest = without(ids, id)
+  var wanted = hiddenRun(rest, others, false)
+  var now = hiddenRun(ids, list, false)
+  var expected = toHidden ? wanted.concat([id]) : wanted
+  var settled = now.length === expected.length && expected.every(function(x) { return now.indexOf(x) !== -1 })
+  if (settled) return []
+  var at = rest.length - wanted.length
+  return [moveArgv(id, barIndex(at, ids.length, nearIsIndexZero))]
+}
+
+// After the opening direction flips, the always-hidden widgets sit at what is
+// now the near end. These argv lists move that run to the new far end,
+// keeping the widgets in their order along the bar. `order` is near to far
+// for the new direction.
+function flipCommands(order, hiddenIds, nearIsIndexZero) {
+  var ids = Array.isArray(order) ? order : []
+  var run = hiddenRun(ids, hiddenIds, true)
+  if (!run.length || run.length === ids.length) return []
+  var barOrder = nearIsIndexZero ? ids.slice() : ids.slice().reverse()
+  var moving = barOrder.filter(function(id) { return run.indexOf(id) !== -1 })
+  return moving.map(function(id, k) {
+    return moveArgv(id, nearIsIndexZero ? barOrder.length - 1 : k)
+  })
 }
 
 function tooltip(strings, count, open, cfg, secsText) {
@@ -280,6 +471,9 @@ if (typeof module !== "undefined") {
     opensTowardEnd: opensTowardEnd, glyph: glyph, revealTarget: revealTarget, revealGeometry: revealGeometry,
     shownSpan: shownSpan, emptyDropRoom: emptyDropRoom,
     nextMethod: nextMethod, peekReleaseCloses: peekReleaseCloses, tuckedIds: tuckedIds, hasStockTray: hasStockTray,
-    untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip
+    untuckCommand: untuckCommand, prettyName: prettyName, tooltip: tooltip,
+    stripOffsets: stripOffsets, measuredSlots: measuredSlots, hiddenRun: hiddenRun, splitSection: splitSection,
+    sameList: sameList, movedId: movedId, keepPresent: keepPresent, reconcileHidden: reconcileHidden,
+    placeCommands: placeCommands, flipCommands: flipCommands
   }
 }

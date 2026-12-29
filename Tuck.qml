@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -79,6 +80,8 @@ BarWidget {
     if (startApplied || !bar) return
     startApplied = true
     if (Model.resolve(settings).startOpen) expand()
+    // Bindings catch up first, so the direction read then is the real one.
+    Qt.callLater(root.checkFlip)
   }
 
   // ------------------------------------------- tray-section host contract
@@ -90,6 +93,199 @@ BarWidget {
   // The section's widgets anchor to the edge nearest the divider.
   readonly property string sectionEdge: towardEnd ? "start" : "end"
   readonly property var sectionShown: content.sectionShown
+
+  // ---------------------------------------------------- always-hidden split
+
+  // The section's widgets as measured in sectionHost, [{ id, length }] in bar
+  // order (TuckModel.measuredSlots). Omarchy's own layout isn't a documented
+  // interface, so a measurement that doesn't fit the layout counts as failed
+  // and everything is treated as tucked.
+  property var measuredSlots: []
+  // Set once a settled measurement disagrees with the layout; until then a
+  // stale one keeps showing what it showed, rather than flashing everything.
+  property bool measureFailed: false
+  property bool measureWarned: false
+  // Near to far: index 0 is at the bar's start, so near when opening toward the end.
+  readonly property var sectionSlots: towardEnd ? measuredSlots : measuredSlots.slice().reverse()
+  readonly property var split: measureFailed
+    ? { tucked: nearToFar(tuckedIds), hidden: [], tuckedLength: sectionExtent, hiddenLength: 0 }
+    : Model.splitSection(sectionSlots, cfg.alwaysHiddenIds, cfg.alwaysHidden)
+
+  function nearToFar(ids) { return towardEnd ? ids.slice() : ids.slice().reverse() }
+
+  // `settled`: the bar has had time to place the slots, so a mismatch is real.
+  function measureSlots(settled) {
+    var host = sectionHost
+    var found = []
+    function walk(item) {
+      var children = item ? item.children : []
+      for (var i = 0; i < children.length; i++) {
+        var c = children[i]
+        if (("widgetKey" in c) && ("moduleName" in c)) {
+          var at = c.mapToItem(host, 0, 0)
+          found.push({ id: String(c.moduleName), start: vertical ? at.y : at.x })
+        } else {
+          walk(c)
+        }
+      }
+    }
+    if (host) walk(host)
+    var slots = Model.measuredSlots(found, sectionExtent, tuckedIds)
+    if (slots) {
+      measuredSlots = slots
+      measureFailed = false
+    } else if (settled) {
+      measureFailed = true
+    }
+    if (measureFailed && !measureWarned) {
+      measureWarned = true
+      console.warn("tim.tuck: can't measure the tray section; treating every widget as tucked")
+    }
+  }
+  // Measured at once (the bar moves its slots straight away), then again
+  // once things settle, which also coalesces resizes.
+  Timer {
+    id: measureTimer
+    interval: 50
+    onTriggered: root.measureSlots(true)
+  }
+  // A failed reading may just have been early: look again now and then.
+  Timer {
+    interval: 1000
+    repeat: true
+    running: root.measureFailed
+    onTriggered: root.measureSlots(true)
+  }
+  function remeasure() {
+    Qt.callLater(root.measureSlots, false)
+    measureTimer.restart()
+  }
+  onTuckedIdsChanged: { remeasure(); Qt.callLater(root.reconcile) }
+  onSectionExtentChanged: remeasure()
+  onSectionHostChanged: remeasure()
+  onVerticalChanged: remeasure()
+  onBarChanged: Qt.callLater(root.reconcile)
+
+  // One instance (the first bar's) writes settings and moves widgets, so
+  // monitors don't each repeat it.
+  function leads() {
+    var all = bars()
+    return all.length === 0 || all[0] === root
+  }
+
+  // Writes the always-hidden list, keeping only ids in the section, and
+  // only when it changes.
+  function writeHiddenIds(ids) {
+    var next = Model.keepPresent(ids, tuckedIds)
+    if (Model.sameList(next, cfg.alwaysHiddenIds)) return
+    setSetting("alwaysHiddenIds", next)
+  }
+
+  // The section's order (bar order) last seen, to tell what a change was.
+  property var knownTray: null
+  // The widget last moved, as far as Tuck knows: the one the bar is dragging
+  // out of the section, or one setWidgetPlace moved. It tells apart an
+  // adjacent swap, which the order alone can't. Used by the next change.
+  property string moveHint: ""
+  onBarDraggingChanged: if (barDragging) Qt.callLater(root.noteDragged)
+  function noteDragged() {
+    var found = ""
+    function walk(item) {
+      var children = item ? item.children : []
+      for (var i = 0; i < children.length && !found; i++) {
+        var c = children[i]
+        if (("widgetKey" in c) && ("moduleName" in c)) {
+          if (c.dragSource === true) found = String(c.moduleName)
+        } else {
+          walk(c)
+        }
+      }
+    }
+    walk(sectionHost)
+    if (found) hintEverywhere(found)
+  }
+  // The instance that reconciles may sit on another monitor.
+  function hintEverywhere(id) {
+    bars().forEach(function(widget) { if (widget) widget.moveHint = id })
+  }
+  function reconcile() {
+    if (!bar) return
+    var now = tuckedIds
+    var before = knownTray
+    knownTray = now
+    if (before === null || Model.sameList(before, now)) return
+    var hint = moveHint
+    moveHint = ""
+    if (!leads()) return
+    writeHiddenIds(Model.reconcileHidden(nearToFar(before), nearToFar(now), cfg.alwaysHiddenIds, hint))
+  }
+
+  // When the opening direction flips, the far end changes sides: move the
+  // hidden widgets over to it. knownTowardEnd is the direction the section is
+  // arranged for; the first reading after settings arrive is the starting
+  // point, not a flip.
+  property var knownTowardEnd: null
+  property bool flipPending: false
+  onTowardEndChanged: Qt.callLater(root.checkFlip)
+  function checkFlip() {
+    if (!bar || !startApplied) return
+    if (knownTowardEnd === null) knownTowardEnd = towardEnd
+    if (knownTowardEnd === towardEnd) return
+    if (leads()) flip()
+    else knownTowardEnd = towardEnd
+  }
+  function flip() {
+    flipPending = false
+    // Flipped back before the last moves finished: nothing to do.
+    if (knownTowardEnd === towardEnd) return
+    if (mover.running) { flipPending = true; return }
+    knownTowardEnd = towardEnd
+    var order = nearToFar(tuckedIds)
+    // Listed widgets outside the moving run would join it at the new far end.
+    writeHiddenIds(Model.hiddenRun(order, cfg.alwaysHiddenIds, true))
+    runCommands(Model.flipCommands(order, cfg.alwaysHiddenIds, towardEnd))
+  }
+
+  // Shows widget `id` tucked ("tucked") or always hidden ("hidden"): the
+  // list first, then `omarchy bar move` to the split if it needs moving.
+  function setWidgetPlace(id, place) {
+    var order = nearToFar(tuckedIds)
+    if (order.indexOf(id) === -1 || mover.running) return
+    var toHidden = place === "hidden"
+    var others = cfg.alwaysHiddenIds.filter(function(x) { return x !== id })
+    var commands = Model.placeCommands(id, toHidden, order, others, towardEnd)
+    writeHiddenIds(toHidden ? others.concat([id]) : others)
+    if (commands.length) hintEverywhere(id)
+    runCommands(commands)
+  }
+
+  // Runs argv lists one after another; a failure drops the rest.
+  property var pendingCommands: []
+  function runCommands(commands) {
+    pendingCommands = pendingCommands.concat(commands || [])
+    runNext()
+  }
+  function runNext() {
+    if (mover.running) return
+    if (!pendingCommands.length) {
+      if (flipPending) flip()
+      return
+    }
+    mover.command = pendingCommands[0]
+    pendingCommands = pendingCommands.slice(1)
+    mover.running = true
+  }
+  Process {
+    id: mover
+    stderr: StdioCollector { id: moverErrors }
+    onExited: function(code) {
+      if (code !== 0) {
+        console.warn("tim.tuck: moving a widget failed:", moverErrors.text)
+        root.pendingCommands = []
+      }
+      Qt.callLater(root.runNext)
+    }
+  }
 
   // How much of the strip shows past the arrow, along the bar: none
   // collapsed, the tucked part open, all of it in "all".
@@ -201,18 +397,19 @@ BarWidget {
     function along(item) { return root.vertical ? item.implicitHeight : item.implicitWidth }
 
     readonly property real chevronAlong: root.vertical ? chevron.implicitHeight : chevron.implicitWidth
-    // The strip, near end to far: [tucked icons][section][hidden icons],
+    // The strip, near end to far:
+    // [tucked icons][tucked widgets | hidden widgets][hidden icons],
     // laid out from the bar's start, so mirrored when it opens toward the start.
     readonly property real tuckedIconsLength: along(tuckedIcons)
     readonly property real sectionLength: root.sectionExtent
     readonly property real hiddenIconsLength: along(hiddenIcons)
     readonly property real stripLength: tuckedIconsLength + sectionLength + hiddenIconsLength
-    // From the near end through the split. Until the always-hidden split
-    // exists, the whole section is tucked.
-    readonly property real tuckedLength: tuckedIconsLength + sectionLength
-    readonly property real tuckedIconsAt: root.towardEnd ? 0 : hiddenIconsLength + sectionLength
-    readonly property real sectionInStrip: root.towardEnd ? tuckedIconsLength : hiddenIconsLength
-    readonly property real hiddenIconsAt: root.towardEnd ? tuckedIconsLength + sectionLength : 0
+    // From the near end through the split.
+    readonly property real tuckedLength: tuckedIconsLength + Math.min(sectionLength, root.split.tuckedLength)
+    readonly property var offsets: Model.stripOffsets(root.towardEnd, tuckedIconsLength, sectionLength, hiddenIconsLength)
+    readonly property real tuckedIconsAt: offsets.tuckedIconsAt
+    readonly property real sectionInStrip: offsets.sectionAt
+    readonly property real hiddenIconsAt: offsets.hiddenIconsAt
 
     readonly property var geometry: Model.revealGeometry(root.towardEnd, chevronAlong, root.revealLength, stripLength)
     readonly property var sectionShown: {
